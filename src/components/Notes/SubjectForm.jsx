@@ -1268,7 +1268,7 @@ const SubjectForm = ({ subject, onSubmit, onClose, isLoading = false }) => {
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed inset-0 bg-black bg-opacity-60 backdrop-blur-sm flex items-center justify-center p-4 z-50"
+        className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 z-50"
         onClick={handleClose}
       >
         <motion.div
@@ -1276,7 +1276,7 @@ const SubjectForm = ({ subject, onSubmit, onClose, isLoading = false }) => {
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 20 }}
           transition={{ type: 'spring', duration: 0.5 }}
-          className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl max-w-[95%] sm:max-w-lg lg:max-w-2xl w-full max-h-[95vh] sm:max-h-[90vh] overflow-y-auto border border-gray-200"
+          className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl max-w-full sm:max-w-lg lg:max-w-2xl w-full max-h-[92dvh] sm:max-h-[90vh] overflow-y-auto border border-gray-200"
           onClick={(e) => e.stopPropagation()}
         >
           {/* ============================================ */}
@@ -1327,7 +1327,7 @@ const SubjectForm = ({ subject, onSubmit, onClose, isLoading = false }) => {
                     />
                     
                     {/* Overlay Actions */}
-                    <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-3">
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent sm:bg-black/50 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity flex items-end sm:items-center justify-end sm:justify-center p-3 gap-2 sm:gap-3">
                       <motion.button
                         whileHover={{ scale: 1.1 }}
                         whileTap={{ scale: 0.9 }}
@@ -1554,7 +1554,7 @@ const SubjectForm = ({ subject, onSubmit, onClose, isLoading = false }) => {
               </label>
               
               {/* Color Presets */}
-              <div className="grid grid-cols-10 gap-2 sm:gap-2.5 mb-4">
+              <div className="grid grid-cols-5 sm:grid-cols-10 gap-2 sm:gap-2.5 mb-4">
                 {colorPresets.map((color) => (
                   <motion.button
                     key={color}

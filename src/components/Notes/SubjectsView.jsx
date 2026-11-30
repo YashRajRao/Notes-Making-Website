@@ -671,7 +671,7 @@ const PremiumFilterDropdown = ({ value, onChange, disabled = false }) => {
   };
 
   return (
-    <div className="relative flex-1 sm:flex-initial" ref={dropdownRef}>
+    <div className="relative flex-1 sm:flex-initial min-w-0" ref={dropdownRef}>
       {/* Trigger Button */}
       <motion.button
         whileHover={!disabled ? { scale: 1.02 } : {}}
@@ -679,16 +679,16 @@ const PremiumFilterDropdown = ({ value, onChange, disabled = false }) => {
         onClick={() => !disabled && setIsOpen(!isOpen)}
         disabled={disabled}
         className={`
-          w-full sm:w-auto min-w-[180px] sm:min-w-[200px]
-          flex items-center justify-between gap-3
-          pl-4 pr-3 sm:pl-5 sm:pr-4 
+          w-full sm:w-auto min-w-0 sm:min-w-[200px]
+          flex items-center justify-between gap-2 sm:gap-3
+          pl-3 pr-2.5 sm:pl-5 sm:pr-4 
           py-3 sm:py-3.5 lg:py-4
           border-2 border-gray-200 
           rounded-xl sm:rounded-2xl
           transition-all duration-300
           font-semibold text-sm sm:text-base
           ${isOpen 
-            ? 'bg-white border-gray-900 ring-2 ring-gray-900 ring-opacity-20 shadow-lg' 
+            ? 'bg-white border-gray-900 ring-2 ring-gray-900/20 shadow-lg' 
             : 'bg-gray-50 hover:bg-white hover:border-gray-300 shadow-sm'
           }
           ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}
@@ -1340,7 +1340,7 @@ const SubjectsView = ({ onSelectSubject }) => {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black bg-opacity-50 backdrop-blur-sm flex items-center justify-center z-50 p-4"
+            className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4"
           >
             <motion.div
               initial={{ scale: 0.9, y: 20 }}

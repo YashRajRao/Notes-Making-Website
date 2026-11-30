@@ -627,7 +627,7 @@ const SubjectCard = ({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -20 }}
       whileHover={{ y: disabled ? 0 : -8, transition: { duration: 0.3 } }}
-      className={`bg-white rounded-xl sm:rounded-2xl shadow-md hover:shadow-2xl transition-all duration-300 overflow-hidden border-l-4 ${
+      className={`bg-white rounded-xl sm:rounded-2xl shadow-md hover:shadow-2xl transition-all duration-300 border-l-4 ${
         disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
       } ${viewMode === 'list' ? 'flex flex-col sm:flex-row' : ''}`}
       style={{ borderLeftColor: subject.color || '#1F2937' }}
@@ -639,7 +639,7 @@ const SubjectCard = ({
       {/* THUMBNAIL SECTION (Grid View Only) */}
       {/* ============================================ */}
       {viewMode === 'grid' && (
-        <div className="relative h-32 sm:h-40 lg:h-44 bg-gradient-to-br from-gray-100 to-gray-200 overflow-hidden">
+        <div className="relative h-32 sm:h-40 lg:h-44 bg-gradient-to-br from-gray-100 to-gray-200 overflow-hidden rounded-t-xl sm:rounded-t-2xl">
           {hasThumbnail ? (
             <img
               src={subject.thumbnailUrl}
@@ -761,8 +761,8 @@ const SubjectCard = ({
           {/* ============================================ */}
           <div className="flex items-start gap-2 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
             
-            {/* MOBILE MENU BUTTON (Visible on mobile only) */}
-            <div className="relative sm:hidden" ref={mobileMenuRef}>
+            {/* MOBILE MENU BUTTON (Visible on mobile & tablet touch screens) */}
+            <div className="relative lg:hidden" ref={mobileMenuRef}>
               <motion.button
                 whileTap={{ scale: 0.95 }}
                 onClick={(e) => {
@@ -863,7 +863,7 @@ const SubjectCard = ({
                   animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, x: 10 }}
                   transition={{ duration: 0.2 }}
-                  className="hidden sm:flex gap-1 flex-shrink-0"
+                  className="hidden lg:flex gap-1 flex-shrink-0"
                 >
                   {/* Favorite */}
                   <motion.button

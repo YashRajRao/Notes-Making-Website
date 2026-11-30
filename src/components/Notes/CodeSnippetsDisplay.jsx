@@ -276,7 +276,7 @@ const CodeSnippetsDisplay = ({ codeSnippets = [], snippets = codeSnippets }) => 
 
             {/* Language Badge */}
             <div className="absolute top-3 right-3">
-              <span className="px-3 py-1.5 bg-gray-900 bg-opacity-90 text-white text-xs font-bold rounded-lg backdrop-blur-sm shadow-lg border border-gray-700">
+              <span className="px-3 py-1.5 bg-gray-900/90 text-white text-xs font-bold rounded-lg backdrop-blur-sm shadow-lg border border-gray-700">
                 {snippet.language.toUpperCase()}
               </span>
             </div>

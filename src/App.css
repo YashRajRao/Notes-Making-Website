@@ -1,4 +1,14 @@
-@import "tailwindcss"; 
+@import "tailwindcss";
+
+@theme {
+  --breakpoint-xs: 30rem;
+}
+
+html,
+body {
+  overflow-x: clip;
+}
+
 @keyframes fadeIn {
   from {
     opacity: 0;

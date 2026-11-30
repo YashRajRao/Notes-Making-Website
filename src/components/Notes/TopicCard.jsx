@@ -264,10 +264,10 @@ const TopicCard = ({
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3 }}
-      className="group bg-white rounded-xl sm:rounded-2xl shadow-sm hover:shadow-xl transition-all duration-300 border-2 border-gray-200 hover:border-gray-300 overflow-hidden"
+      className="group bg-white rounded-xl sm:rounded-2xl shadow-sm hover:shadow-xl transition-all duration-300 border-2 border-gray-200 hover:border-gray-300"
     >
       {/* Top Gradient Bar */}
-      <div className="h-1 sm:h-1.5 bg-gradient-to-r from-gray-400 via-gray-700 to-gray-400" />
+      <div className="h-1 sm:h-1.5 rounded-t-[10px] sm:rounded-t-[14px] bg-gradient-to-r from-gray-400 via-gray-700 to-gray-400" />
 
       {/* Card Content */}
       <div className="p-3 sm:p-4 lg:p-5">
@@ -384,9 +384,9 @@ const TopicCard = ({
             animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
             transition={{ duration: 0.3, ease: 'easeInOut' }}
-            className="border-t-2 border-gray-200 overflow-hidden"
+            className="border-t-2 border-gray-200 overflow-hidden rounded-b-xl sm:rounded-b-2xl"
           >
-            <div className="flex relative">
+            <div className="flex flex-col lg:flex-row relative">
               {/* Concept Tree Sidebar */}
               {concepts.length > 0 && (
                 <ConceptTreeSidebar
@@ -401,8 +401,8 @@ const TopicCard = ({
               )}
 
               {/* Concepts List */}
-              <div className="flex-1 p-3 sm:p-4 lg:p-5 space-y-2 sm:space-y-3 
-                bg-gradient-to-br from-gray-50 to-white min-h-[300px] sm:min-h-[400px]">
+              <div className={`flex-1 min-w-0 p-3 sm:p-4 lg:p-5 ${!sidebarVisible && concepts.length > 0 ? 'lg:pl-12' : ''} space-y-2 sm:space-y-3 
+                bg-gradient-to-br from-gray-50 to-white min-h-[260px] sm:min-h-[400px]`}>
                 {conceptsLoading ? (
                   <motion.div
                     initial={{ opacity: 0 }}
@@ -429,7 +429,7 @@ const TopicCard = ({
                           transition={{ delay: index * 0.05 }}
                           className={`transition-all duration-500 ${
                             activeConceptId === concept.id 
-                              ? 'ring-4 ring-gray-900 ring-opacity-20 rounded-xl' 
+                              ? 'ring-4 ring-gray-900/20 rounded-xl' 
                               : ''
                           }`}
                         >

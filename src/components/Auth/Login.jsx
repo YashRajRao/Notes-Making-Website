@@ -174,12 +174,12 @@ const Login = ({ onToggle }) => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 via-gray-100 to-gray-200 flex items-center justify-center p-4 sm:p-6 lg:p-8">
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 via-gray-100 to-gray-200 flex items-center justify-center p-3 sm:p-6 lg:p-8">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5, ease: 'easeOut' }}
-        className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl w-full max-w-[90%] sm:max-w-md lg:max-w-lg overflow-hidden border border-gray-100"
+        className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl w-full max-w-full sm:max-w-md lg:max-w-lg overflow-hidden border border-gray-100"
       >
         {/* Header Section */}
         <div className="bg-gradient-to-br from-gray-900 via-gray-800 to-black p-6 sm:p-8 lg:p-10 text-center relative overflow-hidden">

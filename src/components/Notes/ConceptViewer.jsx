@@ -332,7 +332,7 @@ const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 bg-black bg-opacity-60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 z-50"
+      className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4 z-50"
       onClick={onClose}
     >
       <motion.div
@@ -340,14 +340,14 @@ const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
         animate={{ scale: 1, opacity: 1, y: 0 }}
         exit={{ scale: 0.95, opacity: 0, y: 20 }}
         transition={{ type: "spring", duration: 0.5, bounce: 0.3 }}
-        className="bg-white rounded-2xl shadow-2xl w-full max-w-5xl my-4 sm:my-8 flex flex-col max-h-[95vh] sm:max-h-[90vh]"
+        className="relative bg-white rounded-2xl shadow-2xl w-full max-w-5xl my-2 sm:my-8 flex flex-col max-h-[92dvh] sm:max-h-[90vh] overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div className="flex-shrink-0 border-b-2 border-gray-100 bg-gradient-to-r from-gray-50 via-white to-gray-50">
           <div className="flex flex-col sm:flex-row justify-between items-start gap-3 sm:gap-4 p-4 sm:p-6">
-            <div className="flex-1 pr-0 sm:pr-16 w-full">
-              <h2 className="text-xl sm:text-2xl lg:text-3xl font-bold text-gray-900 mb-2 sm:mb-3 leading-tight">
+            <div className="flex-1 pr-20 sm:pr-0 w-full min-w-0">
+              <h2 className="text-lg sm:text-2xl lg:text-3xl font-bold text-gray-900 mb-2 sm:mb-3 leading-tight break-words">
                 {concept.title}
               </h2>
               {concept.description && (
@@ -424,7 +424,6 @@ const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
                   >
                     <span className="text-base sm:text-lg">{tab.icon}</span>
                     <span className="hidden xs:inline">{tab.shortLabel}</span>
-                    <span className="inline xs:hidden">{tab.icon}</span>
                     {tab.count !== null && tab.count > 0 && (
                       <span className={`
                         hidden sm:inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-xs font-bold

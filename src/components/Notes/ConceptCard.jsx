@@ -36,12 +36,12 @@ const ConceptCard = ({
   }, [activeConceptId, concept.id, allConcepts]);
 
   const indentClasses = {
-    2: 'ml-0 sm:ml-2',
-    3: 'ml-3 sm:ml-6',
-    4: 'ml-6 sm:ml-10',
-    5: 'ml-8 sm:ml-14',
+    2: 'ml-0 sm:ml-1',
+    3: 'ml-0.5 sm:ml-2',
+    4: 'ml-1 sm:ml-3',
+    5: 'ml-1 sm:ml-4',
   };
-  const indentClass = indentClasses[Math.min(level, 5)] || 'ml-8 sm:ml-16';
+  const indentClass = indentClasses[Math.min(level, 5)] || 'ml-1 sm:ml-4';
   
   const borderColors = [
     'border-l-gray-700', 
@@ -73,8 +73,8 @@ const ConceptCard = ({
       transition={{ duration: 0.2 }}
       className={`group rounded-xl shadow-sm hover:shadow-lg transition-all duration-300 border-l-4 ${borderColors[colorIndex]} ${indentClass} mb-3 bg-white overflow-hidden`}
     >
-      <div className={`p-4 sm:p-5 ${bgColors[colorIndex]}`}>
-        <div className="flex items-start justify-between gap-3">
+      <div className={`p-3 sm:p-5 ${bgColors[colorIndex]}`}>
+        <div className="flex items-start justify-between gap-2 sm:gap-3">
           <div
             className="flex items-start gap-2 sm:gap-3 flex-1 cursor-pointer min-w-0"
             onClick={() => !disabled && childConcepts.length > 0 && setIsExpanded(!isExpanded)}
@@ -96,7 +96,7 @@ const ConceptCard = ({
             )}
 
             <div className="flex-1 min-w-0">
-              <h5 className="font-semibold text-gray-900 text-sm sm:text-base mb-1 truncate sm:whitespace-normal">
+              <h5 className="font-semibold text-gray-900 text-sm sm:text-base mb-1 break-words">
                 {concept.title}
               </h5>
               {concept.description && (
@@ -194,7 +194,7 @@ const ConceptCard = ({
             transition={{ duration: 0.3, ease: "easeInOut" }}
             className="overflow-hidden border-t border-gray-100"
           >
-            <div className="p-3 sm:p-4 space-y-2 sm:space-y-3 bg-gradient-to-b from-gray-50 to-white">
+            <div className="p-2 sm:p-4 space-y-2 sm:space-y-3 bg-gradient-to-b from-gray-50 to-white">
               {childLoading ? (
                 <div className="flex justify-center items-center py-8">
                   <div className="relative">
@@ -209,7 +209,7 @@ const ConceptCard = ({
                     ref={(el) => registerConcept && registerConcept(childConcept.id, el)}
                     className={`transition-all duration-500 ${
                       activeConceptId === childConcept.id
-                        ? 'ring-4 ring-gray-900 ring-opacity-20 rounded-xl'
+                        ? 'ring-4 ring-gray-900/20 rounded-xl'
                         : ''
                     }`}
                   >

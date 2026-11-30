@@ -297,7 +297,7 @@ const ImageDisplay = ({ images = [] }) => {
 
             {/* Caption */}
             {image.caption && (
-              <div className="absolute bottom-0 left-0 right-0 p-3 bg-gradient-to-t from-black/80 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+              <div className="absolute bottom-0 left-0 right-0 p-2.5 sm:p-3 bg-gradient-to-t from-black/80 to-transparent opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-300">
                 <p className="text-white text-xs font-medium truncate">{image.caption}</p>
               </div>
             )}

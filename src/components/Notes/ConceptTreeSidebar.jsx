@@ -128,11 +128,11 @@ const ConceptTreeSidebar = ({
         transition={{ type: "spring", damping: 25, stiffness: 200 }}
         className={`
           ${isMobile 
-            ? 'fixed left-0 top-0 bottom-0 w-[300px] z-50' 
+            ? 'fixed left-0 top-0 bottom-0 w-[85vw] max-w-[300px] z-50' 
             : 'relative flex-shrink-0'
           }
           bg-white border-r-2 border-gray-200 flex flex-col shadow-2xl
-          ${!isVisible && !isMobile ? 'hidden' : ''}
+          ${!isVisible ? 'hidden' : ''}
         `}
       >
         <div className="flex-shrink-0 p-3 sm:p-4 border-b-2 border-gray-200 bg-gradient-to-r from-gray-50 to-white">
@@ -311,45 +311,38 @@ const ConceptTreeSidebar = ({
       <AnimatePresence>
         {!isVisible && !isMobile && (
           <motion.button
-            initial={{ opacity: 0, x: -20 }}
+            initial={{ opacity: 0, x: -10 }}
             animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -20 }}
+            exit={{ opacity: 0, x: -10 }}
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
             onClick={onToggle}
             type="button"
-            className="fixed left-4 top-1/2 -translate-y-1/2 z-30 hidden lg:flex
-              w-10 h-20 bg-gray-900 hover:bg-black text-white
-              rounded-r-xl shadow-2xl
+            className="absolute left-0 top-4 z-20 hidden lg:flex
+              w-8 h-14 bg-gray-900 hover:bg-black text-white
+              rounded-r-xl shadow-lg
               items-center justify-center
               transition-all duration-200"
             title="Open sidebar"
           >
-            <FiLayers size={20} />
+            <FiLayers size={18} />
           </motion.button>
         )}
       </AnimatePresence>
 
-      <AnimatePresence>
-        {!isVisible && isMobile && (
-          <motion.button
-            initial={{ opacity: 0, scale: 0.8 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.8 }}
-            whileTap={{ scale: 0.9 }}
+      {!isVisible && isMobile && (
+        <div className="px-3 pt-3 lg:hidden">
+          <button
             onClick={onToggle}
             type="button"
-            className="fixed left-4 bottom-20 z-30 lg:hidden
-              w-14 h-14 bg-gray-900 hover:bg-black text-white
-              rounded-full shadow-2xl
-              flex items-center justify-center
-              transition-all duration-200"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-3.5 py-2 bg-gray-900 hover:bg-black text-white rounded-xl shadow-md text-xs sm:text-sm font-bold transition-all active:scale-95"
             title="Open concept tree"
           >
-            <FiLayers size={22} />
-          </motion.button>
-        )}
-      </AnimatePresence>
+            <FiLayers size={16} />
+            <span>Concept Tree ({totalConcepts})</span>
+          </button>
+        </div>
+      )}
     </>
   );
 };
