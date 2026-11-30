@@ -1,11 +1,15 @@
 
 import { useState, useEffect } from 'react';
-import { FiEdit2, FiTrash2, FiChevronDown, FiEye, FiPlus } from 'react-icons/fi';
+import { FiEdit2, FiTrash2, FiChevronDown, FiEye, FiPlus, FiDownload, FiLoader } from 'react-icons/fi';
 import { motion, AnimatePresence } from 'framer-motion';
+import toast from 'react-hot-toast';
 import { useConcepts } from '../../hooks/useConcepts';
+import { downloadConceptRoadmapPdf } from '../../utils/fileUtils';
 import ContentPreview from './ContentPreview';
 
 const ConceptCard = ({ 
+  subject = null,
+  topic = null,
   concept, 
   level = 2, 
   onEdit, 
@@ -18,7 +22,37 @@ const ConceptCard = ({
   disabled = false 
 }) => {
   const [isExpanded, setIsExpanded] = useState(false);
+  const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
   const { concepts: childConcepts, loading: childLoading } = useConcepts(concept.id, 'concept');
+
+  const isMainConcept = level === 2 && concept.parentType !== 'concept';
+
+  const handleDownloadPdf = async (e) => {
+    e.stopPropagation();
+    if (disabled || isDownloadingPdf) return;
+
+    setIsDownloadingPdf(true);
+    const toastId = toast.loading('Generating Concept Roadmap PDF...');
+    try {
+      const mergedPool = [...allConcepts, ...childConcepts];
+      const result = await downloadConceptRoadmapPdf({
+        subject,
+        topic,
+        rootConcept: concept,
+        allConcepts: mergedPool,
+        userId: concept.userId || null,
+      });
+      toast.success(
+        `PDF downloaded (${result.totalConcepts} concept${result.totalConcepts === 1 ? '' : 's'}, ${result.totalPages} page${result.totalPages === 1 ? '' : 's'})!`,
+        { id: toastId }
+      );
+    } catch (err) {
+      console.error('Failed to generate Concept Roadmap PDF:', err);
+      toast.error(err?.message || 'Failed to generate PDF', { id: toastId });
+    } finally {
+      setIsDownloadingPdf(false);
+    }
+  };
 
   useEffect(() => {
     if (!activeConceptId || activeConceptId === concept.id || allConcepts.length === 0) {
@@ -135,6 +169,25 @@ const ConceptCard = ({
                 disabled={disabled}
               >
                 <FiEye size={16} className="sm:w-[18px] sm:h-[18px]" />
+              </motion.button>
+            )}
+
+            {isMainConcept && (
+              <motion.button
+                whileHover={!disabled && !isDownloadingPdf ? { scale: 1.05 } : {}}
+                whileTap={!disabled && !isDownloadingPdf ? { scale: 0.95 } : {}}
+                onClick={handleDownloadPdf}
+                type="button"
+                className="p-2 sm:p-2.5 text-indigo-700 hover:text-white hover:bg-indigo-600 bg-indigo-50 border border-indigo-200 hover:border-indigo-600 rounded-lg transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                title="Download Concept Roadmap PDF (includes all nested concepts)"
+                aria-label="Download Concept Roadmap PDF"
+                disabled={disabled || isDownloadingPdf}
+              >
+                {isDownloadingPdf ? (
+                  <FiLoader size={16} className="sm:w-[18px] sm:h-[18px] animate-spin" />
+                ) : (
+                  <FiDownload size={16} className="sm:w-[18px] sm:h-[18px]" />
+                )}
               </motion.button>
             )}
             

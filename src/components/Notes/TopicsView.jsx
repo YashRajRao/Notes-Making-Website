@@ -1546,6 +1546,7 @@ const TopicsView = ({ subject, onBack }) => {
                   layout
                 >
                   <TopicCard
+                    subject={currentSubject}
                     topic={topic}
                     onEdit={handleEditItem}
                     onDelete={handleDeleteTopic}

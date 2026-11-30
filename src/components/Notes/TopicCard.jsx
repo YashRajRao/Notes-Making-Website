@@ -208,6 +208,7 @@ const PremiumInlineStatusDropdown = ({ value, onChange, disabled = false, onClic
 
 // ==================== TOPIC CARD COMPONENT ====================
 const TopicCard = ({ 
+  subject = null,
   topic, 
   onEdit, 
   onDelete, 
@@ -434,6 +435,8 @@ const TopicCard = ({
                           }`}
                         >
                           <ConceptCard
+                            subject={subject}
+                            topic={topic}
                             concept={concept}
                             level={concept.level || 2}
                             onEdit={onEditConcept}
