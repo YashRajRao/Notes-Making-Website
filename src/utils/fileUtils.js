@@ -1,5 +1,6 @@
 import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
 import { collection, query, where, getDocs } from 'firebase/firestore';
+import { jsPDF } from 'jspdf';
 import { auth, db, storage } from '../config/firebase';
 import toast from 'react-hot-toast';
 
@@ -788,7 +789,6 @@ export const downloadConceptRoadmapPdf = async ({
     })
   );
 
-  const { jsPDF } = await import('jspdf');
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
 
   const PAGE_W = 210;
