@@ -236,7 +236,7 @@ const Login = ({ onToggle }) => {
             transition={{ delay: 0.5 }}
           >
             <label className="block text-xs sm:text-sm font-semibold text-gray-800 mb-2 tracking-wide uppercase">
-              Email Address
+              New Email Address
             </label>
             <div className="relative group">
               <div className="absolute left-3 sm:left-4 top-1/2 transform -translate-y-1/2 text-gray-400 group-focus-within:text-gray-700 transition-colors duration-200">
