@@ -194,7 +194,7 @@ class ErrorBoundary extends React.Component {
 
             {/* Content */}
             <div className="p-6 sm:p-8">
-              {process.env.NODE_ENV === 'development' && this.state.error && (
+              {import.meta.env.DEV && this.state.error && (
                 <div className="mb-6 p-4 bg-gray-50 border-2 border-gray-200 rounded-xl">
                   <p className="font-bold text-gray-900 mb-3 flex items-center gap-2">
                     <span className="w-2 h-2 bg-gray-900 rounded-full"></span>

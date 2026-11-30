@@ -775,7 +775,7 @@
 // };
 
 // export default TopicsView; 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { 
   FiPlus, 
   FiArrowLeft, 
@@ -855,7 +855,7 @@ const logOperation = (operation, status, details = {}) => {
     timestamp: new Date().toISOString(),
     ...details
   };
-  if (process.env.NODE_ENV === 'development') {
+  if (import.meta.env.DEV) {
     console.log(`[TopicsView] ${operation}:`, log);
   }
   return log;
@@ -880,40 +880,11 @@ const TopicsView = ({ subject, onBack }) => {
   const { currentUser } = useAuth();
 
   // ============================================
-  // VALIDATE SUBJECT PROP
-  // ============================================
-  if (!subject || !subject.id) {
-    console.error('[TopicsView] Invalid subject prop');
-    return (
-      <div className="flex items-center justify-center min-h-[60vh] p-4">
-        <motion.div 
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="text-center max-w-md w-full"
-        >
-          <div className="w-16 h-16 sm:w-20 sm:h-20 mx-auto mb-4 sm:mb-6 rounded-full bg-red-50 flex items-center justify-center">
-            <FiAlertCircle className="text-red-600" size={28} />
-          </div>
-          <h3 className="text-lg sm:text-xl font-bold text-gray-900 mb-2">Invalid Subject</h3>
-          <p className="text-sm sm:text-base text-gray-600 mb-4 sm:mb-6 px-4">
-            Please select a valid subject
-          </p>
-          <button
-            onClick={onBack}
-            className="w-full sm:w-auto px-6 py-3 bg-gray-900 text-white rounded-xl hover:bg-black transition-all font-bold shadow-lg active:scale-95"
-          >
-            Go Back
-          </button>
-        </motion.div>
-      </div>
-    );
-  }
-
-  // ============================================
   // HOOKS
   // ============================================
-  const { topics, loading: topicsLoading, error: topicsError } = useTopics(subject.id);
+  const { topics, loading: topicsLoading, error: topicsError } = useTopics(subject?.id);
   const {
+    subjects,
     createTopic,
     updateTopic,
     deleteTopic,
@@ -948,11 +919,10 @@ const TopicsView = ({ subject, onBack }) => {
   const [deletingItem, setDeletingItem] = useState(false);
   const [updatingStatus, setUpdatingStatus] = useState(false);
 
-  // ============================================
-  // GET SUBJECT ICON/THUMBNAIL
-  // ============================================
-  const hasThumbnail = subject.thumbnailUrl && !imageError;
-  const IconComponent = getIconComponent(subject.icon);
+  const currentSubject = useMemo(() => {
+    if (!subject?.id) return subject;
+    return subjects.find((item) => item.id === subject.id) || subject;
+  }, [subjects, subject]);
 
   // ============================================
   // FILTERED TOPICS (SEARCH FUNCTIONALITY)
@@ -976,9 +946,52 @@ const TopicsView = ({ subject, onBack }) => {
 
   const totalPages = Math.ceil(filteredTopics.length / ITEMS_PER_PAGE);
 
-  useMemo(() => {
+  useEffect(() => {
     setCurrentPage(1);
   }, [searchTerm]);
+
+  const completedTopicsCount = useMemo(() => {
+    if (topics.length > 0) {
+      return topics.filter((topic) => topic.status === 'completed').length;
+    }
+    return currentSubject?.statistics?.completedTopics || 0;
+  }, [topics, currentSubject]);
+
+  // ============================================
+  // VALIDATE SUBJECT PROP
+  // ============================================
+  if (!subject || !subject.id) {
+    console.error('[TopicsView] Invalid subject prop');
+    return (
+      <div className="flex items-center justify-center min-h-[60vh] p-4">
+        <motion.div 
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="text-center max-w-md w-full"
+        >
+          <div className="w-16 h-16 sm:w-20 sm:h-20 mx-auto mb-4 sm:mb-6 rounded-full bg-red-50 flex items-center justify-center">
+            <FiAlertCircle className="text-red-600" size={28} />
+          </div>
+          <h3 className="text-lg sm:text-xl font-bold text-gray-900 mb-2">Invalid Subject</h3>
+          <p className="text-sm sm:text-base text-gray-600 mb-4 sm:mb-6 px-4">
+            Please select a valid subject
+          </p>
+          <button
+            onClick={onBack}
+            className="w-full sm:w-auto px-6 py-3 bg-gray-900 text-white rounded-xl hover:bg-black transition-all font-bold shadow-lg active:scale-95"
+          >
+            Go Back
+          </button>
+        </motion.div>
+      </div>
+    );
+  }
+
+  // ============================================
+  // GET SUBJECT ICON/THUMBNAIL
+  // ============================================
+  const hasThumbnail = currentSubject.thumbnailUrl && !imageError;
+  const IconComponent = getIconComponent(currentSubject.icon);
 
   // ============================================
   // EVENT HANDLERS
@@ -1023,18 +1036,17 @@ const TopicsView = ({ subject, onBack }) => {
       });
 
       if (!formData || !formData.title) {
-        throw new Error('Invalid topic data');
+        toast.error('Invalid topic data');
+        return;
       }
 
       setSavingTopic(true);
       
       if (isUpdate) {
         await updateTopic(editingItem.id, formData);
-        toast.success('Topic updated successfully');
         logOperation('HandleTopicSubmit', 'updated', { operationId, topicId: editingItem.id });
       } else {
         const topicId = await createTopic(subject.id, formData);
-        toast.success('Topic created successfully');
         logOperation('HandleTopicSubmit', 'created', { operationId, topicId, subjectId: subject.id });
       }
       
@@ -1043,7 +1055,6 @@ const TopicsView = ({ subject, onBack }) => {
       
     } catch (error) {
       logError('HandleTopicSubmit', error, { operationId, isUpdate, subjectId: subject.id });
-      toast.error(`Failed to ${isUpdate ? 'update' : 'create'} topic`);
     } finally {
       setSavingTopic(false);
     }
@@ -1059,25 +1070,25 @@ const TopicsView = ({ subject, onBack }) => {
       });
 
       if (!formData || !formData.title) {
-        throw new Error('Invalid concept data');
+        toast.error('Invalid concept data');
+        return;
       }
 
       setSavingConcept(true);
       
       if (isUpdate) {
         await updateConcept(editingItem.id, formData);
-        toast.success('Concept updated successfully');
         logOperation('HandleConceptSubmit', 'updated', { operationId, conceptId: editingItem.id });
       } else {
         const parentType = parentConceptId ? 'concept' : 'topic';
         const parentId = parentConceptId || selectedTopicId;
 
         if (!parentId) {
-          throw new Error('No parent selected for concept');
+          toast.error('No parent selected for concept');
+          return;
         }
 
         const conceptId = await createConcept(parentId, parentType, formData, conceptLevel);
-        toast.success('Concept created successfully');
         logOperation('HandleConceptSubmit', 'created', { 
           operationId, conceptId, parentId, parentType, level: conceptLevel 
         });
@@ -1091,7 +1102,6 @@ const TopicsView = ({ subject, onBack }) => {
       
     } catch (error) {
       logError('HandleConceptSubmit', error, { operationId, isUpdate, parentConceptId, selectedTopicId });
-      toast.error(`Failed to ${isUpdate ? 'update' : 'create'} concept`);
     } finally {
       setSavingConcept(false);
     }
@@ -1200,12 +1210,12 @@ const TopicsView = ({ subject, onBack }) => {
       logOperation('HandleDeleteTopic', 'started', { operationId, topicId, subjectId: subject.id });
 
       if (!topicId) {
-        throw new Error('Invalid topic ID');
+        toast.error('Invalid topic ID');
+        return;
       }
 
       setDeletingItem(true);
       await deleteTopic(topicId, subject.id);
-      toast.success('Topic deleted successfully');
       
       const newFilteredLength = filteredTopics.length - 1;
       const newTotalPages = Math.ceil(newFilteredLength / ITEMS_PER_PAGE);
@@ -1216,7 +1226,6 @@ const TopicsView = ({ subject, onBack }) => {
       logOperation('HandleDeleteTopic', 'success', { operationId, topicId });
     } catch (error) {
       logError('HandleDeleteTopic', error, { operationId, topicId });
-      toast.error('Failed to delete topic');
     } finally {
       setDeletingItem(false);
     }
@@ -1229,17 +1238,16 @@ const TopicsView = ({ subject, onBack }) => {
       logOperation('HandleDeleteConcept', 'started', { operationId, conceptId });
 
       if (!conceptId) {
-        throw new Error('Invalid concept ID');
+        toast.error('Invalid concept ID');
+        return;
       }
 
       setDeletingItem(true);
       await deleteConcept(conceptId);
-      toast.success('Concept deleted successfully');
       
       logOperation('HandleDeleteConcept', 'success', { operationId, conceptId });
     } catch (error) {
       logError('HandleDeleteConcept', error, { operationId, conceptId });
-      toast.error('Failed to delete concept');
     } finally {
       setDeletingItem(false);
     }
@@ -1252,22 +1260,22 @@ const TopicsView = ({ subject, onBack }) => {
       logOperation('HandleUpdateStatus', 'started', { operationId, topicId, status });
 
       if (!topicId) {
-        throw new Error('Invalid topic ID');
+        toast.error('Invalid topic ID');
+        return;
       }
 
       const validStatuses = ['not-started', 'in-progress', 'completed'];
       if (!validStatuses.includes(status)) {
-        throw new Error(`Invalid status: ${status}`);
+        toast.error(`Invalid status: ${status}`);
+        return;
       }
 
       setUpdatingStatus(true);
       await updateTopic(topicId, { status });
-      toast.success('Status updated successfully');
       
       logOperation('HandleUpdateStatus', 'success', { operationId, topicId, status });
     } catch (error) {
       logError('HandleUpdateStatus', error, { operationId, topicId, status });
-      toast.error('Failed to update status');
     } finally {
       setUpdatingStatus(false);
     }
@@ -1374,15 +1382,15 @@ const TopicsView = ({ subject, onBack }) => {
                   className="relative"
                 >
                   <img
-                    src={subject.thumbnailUrl}
-                    alt={subject.title}
+                    src={currentSubject.thumbnailUrl}
+                    alt={currentSubject.title}
                     className="w-16 h-16 sm:w-20 sm:h-20 md:w-24 md:h-24 rounded-2xl object-cover shadow-lg border-2 border-gray-200"
                     onError={() => setImageError(true)}
                   />
                   {/* Overlay with subject color */}
                   <div 
                     className="absolute inset-0 rounded-2xl border-4 opacity-30"
-                    style={{ borderColor: subject.color || '#1F2937' }}
+                    style={{ borderColor: currentSubject.color || '#1F2937' }}
                   />
                 </motion.div>
               ) : (
@@ -1391,7 +1399,7 @@ const TopicsView = ({ subject, onBack }) => {
                   whileHover={{ scale: 1.05, rotate: 5 }}
                   className="w-16 h-16 sm:w-20 sm:h-20 md:w-24 md:h-24 rounded-2xl shadow-lg flex items-center justify-center"
                   style={{ 
-                    background: `linear-gradient(135deg, ${subject.color || '#1F2937'}, ${subject.color || '#1F2937'}dd)` 
+                    background: `linear-gradient(135deg, ${currentSubject.color || '#1F2937'}, ${currentSubject.color || '#1F2937'}dd)` 
                   }}
                 >
                   <IconComponent 
@@ -1406,11 +1414,11 @@ const TopicsView = ({ subject, onBack }) => {
             {/* Title and Description */}
             <div className="flex-1 min-w-0">
               <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-gray-900 break-words leading-tight mb-1">
-                {subject.title}
+                {currentSubject.title}
               </h1>
-              {subject.description && (
+              {currentSubject.description && (
                 <p className="text-xs sm:text-sm md:text-base text-gray-600 mt-1 break-words line-clamp-2">
-                  {subject.description}
+                  {currentSubject.description}
                 </p>
               )}
             </div>
@@ -1425,13 +1433,13 @@ const TopicsView = ({ subject, onBack }) => {
             
             <div className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1 sm:py-1.5 bg-gradient-to-r from-purple-50 to-purple-100 text-purple-700 rounded-lg font-bold border border-purple-200">
               <FiLayers size={14} className="flex-shrink-0" />
-              <span>{subject.statistics?.totalConcepts || 0} Concept{subject.statistics?.totalConcepts !== 1 ? 's' : ''}</span>
+              <span>{currentSubject.statistics?.totalConcepts || 0} Concept{currentSubject.statistics?.totalConcepts !== 1 ? 's' : ''}</span>
             </div>
             
-            {subject.statistics?.completedTopics > 0 && (
+            {completedTopicsCount > 0 && (
               <div className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1 sm:py-1.5 bg-gradient-to-r from-emerald-500 to-emerald-600 text-white rounded-lg font-bold shadow-md">
                 <FiCheckCircle size={14} className="flex-shrink-0" />
-                <span>{subject.statistics.completedTopics} Done</span>
+                <span>{completedTopicsCount} Done</span>
               </div>
             )}
             

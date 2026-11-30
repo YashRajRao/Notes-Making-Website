@@ -27,7 +27,7 @@ const SimpleNoteEditor = ({
   const [hasChanges, setHasChanges] = useState(false);
 
   const logOperation = (operation, data) => {
-    if (process.env.NODE_ENV === 'development') {
+    if (import.meta.env.DEV) {
       console.log(`[SimpleNoteEditor] ${operation}:`, {
         timestamp: new Date().toISOString(),
         ...data
@@ -147,7 +147,7 @@ const SimpleNoteEditor = ({
       const sizeInBytes = new Blob([JSON.stringify(noteData)]).size;
       const sizeKB = Math.round(sizeInBytes / 1024);
 
-      if (process.env.NODE_ENV === 'development') {
+      if (import.meta.env.DEV) {
         console.log('💾 SAVING NOTE DATA:', {
           hasText: !!noteData.content,
           textLength: noteData.content.length,

@@ -52,7 +52,7 @@ const ConceptForm = ({ concept, onSubmit, onClose, level, isLoading = false }) =
     }
   }, [hasUnsavedChanges, loading, onClose]);
 
-  const validateForm = () => {
+  const validateForm = useCallback(() => {
     const newErrors = {};
 
     if (!formData.title.trim()) {
@@ -69,9 +69,9 @@ const ConceptForm = ({ concept, onSubmit, onClose, level, isLoading = false }) =
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
-  };
+  }, [formData.title, formData.description]);
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = useCallback(async (e) => {
     e.preventDefault();
 
     if (!validateForm()) {
@@ -103,11 +103,18 @@ const ConceptForm = ({ concept, onSubmit, onClose, level, isLoading = false }) =
           hasImages: !!(conceptData.content.images && conceptData.content.images.length > 0),
           hasFiles: !!(conceptData.content.files && conceptData.content.files.length > 0),
           hasLinks: !!(conceptData.content.links && conceptData.content.links.length > 0),
+          hasCodeSnippets: !!(conceptData.content.codeSnippets && conceptData.content.codeSnippets.length > 0),
         };
 
         console.log('📦 [ConceptForm] Content breakdown:', contentCheck);
 
-        if (!contentCheck.hasText && !contentCheck.hasImages && !contentCheck.hasFiles && !contentCheck.hasLinks) {
+        if (
+          !contentCheck.hasText &&
+          !contentCheck.hasImages &&
+          !contentCheck.hasFiles &&
+          !contentCheck.hasLinks &&
+          !contentCheck.hasCodeSnippets
+        ) {
           console.warn('⚠️ [ConceptForm] Content object exists but is empty');
           conceptData.content = null;
         }
@@ -122,7 +129,7 @@ const ConceptForm = ({ concept, onSubmit, onClose, level, isLoading = false }) =
     } finally {
       setLocalLoading(false);
     }
-  };
+  }, [validateForm, loading, formData.title, formData.description, noteContent, onSubmit]);
 
   const handleInputChange = (field, value) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -145,7 +152,8 @@ const ConceptForm = ({ concept, onSubmit, onClose, level, isLoading = false }) =
       (content.content && content.content.trim()) ||
       (content.images && content.images.length > 0) ||
       (content.files && content.files.length > 0) ||
-      (content.links && content.links.length > 0);
+      (content.links && content.links.length > 0) ||
+      (content.codeSnippets && content.codeSnippets.length > 0);
 
     if (!hasData) {
       console.warn('⚠️ [ConceptForm] Content saved but is empty');
@@ -156,6 +164,7 @@ const ConceptForm = ({ concept, onSubmit, onClose, level, isLoading = false }) =
       imagesCount: content.images?.length || 0,
       filesCount: content.files?.length || 0,
       linksCount: content.links?.length || 0,
+      codeSnippetsCount: content.codeSnippets?.length || 0,
     });
 
     setNoteContent(content);
@@ -384,10 +393,11 @@ const ConceptForm = ({ concept, onSubmit, onClose, level, isLoading = false }) =
                       💻 {noteContent.codeSnippets?.length || 0} code
                     </span>
                   </div>
-                  {!noteContent.content &&
+                  {(!noteContent.content || !noteContent.content.trim()) &&
                     (!noteContent.images || noteContent.images.length === 0) &&
                     (!noteContent.files || noteContent.files.length === 0) &&
-                    (!noteContent.links || noteContent.links.length === 0) && (
+                    (!noteContent.links || noteContent.links.length === 0) &&
+                    (!noteContent.codeSnippets || noteContent.codeSnippets.length === 0) && (
                       <div className="mt-3 p-3 bg-amber-50 border-2 border-amber-200 rounded-lg text-xs sm:text-sm text-amber-800 font-medium">
                         ⚠️ Content is empty. Add some content or remove this section.
                       </div>

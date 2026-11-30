@@ -26,21 +26,21 @@ const ConceptTreeSidebar = ({
     };
   }, [isMobile, isVisible]);
 
-  const getConceptPath = (conceptId) => {
-    const path = [];
-    let current = concepts.find(c => c.id === conceptId);
-    
-    while (current) {
-      path.unshift(current.title);
-      if (current.parentType === 'topic') break;
-      current = concepts.find(c => c.id === current.parentId);
-    }
-    
-    return path;
-  };
-
   const searchResults = useMemo(() => {
     if (!treeSearch.trim()) return null;
+
+    const getConceptPath = (conceptId) => {
+      const path = [];
+      let current = concepts.find(c => c.id === conceptId);
+      
+      while (current) {
+        path.unshift(current.title);
+        if (current.parentType === 'topic') break;
+        current = concepts.find(c => c.id === current.parentId);
+      }
+      
+      return path;
+    };
 
     const search = treeSearch.toLowerCase();
     const matches = concepts.filter(c => 

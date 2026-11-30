@@ -123,11 +123,7 @@ export const AuthProvider = ({ children }) => {
       
       await updateProfile(userCredential.user, { displayName: validDisplayName });
       
-      // Update local state with display name
-      setCurrentUser({ 
-        ...userCredential.user, 
-        displayName: validDisplayName 
-      });
+      setCurrentUser(auth.currentUser || userCredential.user);
 
       logOperation('Signup', 'success', { 
         operationId, 
@@ -388,7 +384,7 @@ export const AuthProvider = ({ children }) => {
 
   return (
     <AuthContext.Provider value={value}>
-      {!loading && children}
+      {children}
     </AuthContext.Provider>
   );
 };

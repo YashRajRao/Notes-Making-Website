@@ -209,14 +209,8 @@ const Signup = ({ onToggle }) => {
 
     try {
       await signup(formData.email, formData.password, formData.displayName);
-      toast.success('Account created successfully! 🎉');
     } catch (error) {
       console.error('Signup error:', error);
-      if (error.code === 'auth/email-already-in-use') {
-        toast.error('Email already in use');
-      } else {
-        toast.error('Failed to create account');
-      }
     } finally {
       setLoading(false);
     }

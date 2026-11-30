@@ -39,11 +39,62 @@
 // };
 
 // export default Breadcrumb;
-import { FiHome, FiChevronRight } from 'react-icons/fi';
+import {
+  FiHome,
+  FiChevronRight,
+  FiBook,
+  FiCode,
+  FiCpu,
+  FiDatabase,
+  FiGlobe,
+  FiLayers,
+  FiMusic,
+  FiPenTool,
+  FiTrendingUp,
+  FiZap,
+  FiActivity,
+  FiAperture,
+  FiBox,
+  FiCloud,
+  FiCommand,
+  FiCompass,
+  FiHeart,
+  FiTarget,
+  FiAward,
+} from 'react-icons/fi';
 import { motion, AnimatePresence } from 'framer-motion';
 
+const iconMap = {
+  FiBook,
+  FiCode,
+  FiCpu,
+  FiDatabase,
+  FiGlobe,
+  FiLayers,
+  FiMusic,
+  FiPenTool,
+  FiTrendingUp,
+  FiZap,
+  FiActivity,
+  FiAperture,
+  FiBox,
+  FiCloud,
+  FiCommand,
+  FiCompass,
+  FiHeart,
+  FiTarget,
+  FiAward,
+};
+
 const Breadcrumb = ({ path, onNavigate }) => {
-  // path example: [{ id: 'sub1', name: 'Mathematics', icon: '📐', type: 'subject' }, { id: 'top1', name: 'Algebra', type: 'topic' }]
+  const renderBreadcrumbIcon = (iconValue) => {
+    if (!iconValue) return null;
+    const IconComponent = iconMap[iconValue];
+    if (IconComponent) {
+      return <IconComponent size={15} className="flex-shrink-0" />;
+    }
+    return <span className="text-base flex-shrink-0">{iconValue}</span>;
+  };
   
   return (
     <motion.nav
@@ -86,9 +137,7 @@ const Breadcrumb = ({ path, onNavigate }) => {
                   : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
               }`}
             >
-              {item.icon && (
-                <span className="text-base flex-shrink-0">{item.icon}</span>
-              )}
+              {renderBreadcrumbIcon(item.icon)}
               <span className="truncate max-w-[120px] sm:max-w-[200px]">
                 {item.name}
               </span>

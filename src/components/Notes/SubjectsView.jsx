@@ -896,7 +896,7 @@ const SubjectsView = ({ onSelectSubject }) => {
   const totalPages = Math.ceil(filteredSubjects.length / ITEMS_PER_PAGE);
 
   // Reset to page 1 when filter/search changes
-  useMemo(() => {
+  useEffect(() => {
     setCurrentPage(1);
   }, [searchTerm, filter]);
 
@@ -943,18 +943,17 @@ const SubjectsView = ({ onSelectSubject }) => {
       });
 
       if (!formData || !formData.title || formData.title.trim().length === 0) {
-        throw new Error('Subject title is required');
+        toast.error('Subject title is required');
+        return;
       }
 
       setIsSubmitting(true);
 
       if (editingSubject) {
         await updateSubject(editingSubject.id, formData);
-        toast.success('Subject updated successfully');
         logOperation('HandleSubmit', 'updated', { operationId, subjectId: editingSubject.id });
       } else {
         const subjectId = await createSubject(formData);
-        toast.success('Subject created successfully');
         logOperation('HandleSubmit', 'created', { operationId, subjectId });
       }
 
@@ -963,7 +962,6 @@ const SubjectsView = ({ onSelectSubject }) => {
 
     } catch (error) {
       logError('HandleSubmit', error, { operationId, isEditing: !!editingSubject });
-      toast.error(error.message || 'Failed to save subject');
     } finally {
       setIsSubmitting(false);
     }
@@ -989,12 +987,12 @@ const SubjectsView = ({ onSelectSubject }) => {
     try {
       logOperation('HandleDelete', 'started', { operationId, subjectId });
       if (!subjectId) {
-        throw new Error('Invalid subject ID');
+        toast.error('Invalid subject ID');
+        return;
       }
 
       setIsDeleting(true);
       await deleteSubject(subjectId);
-      toast.success('Subject deleted successfully');
       
       // Adjust page after deletion
       const newFilteredLength = filteredSubjects.length - 1;
@@ -1007,7 +1005,6 @@ const SubjectsView = ({ onSelectSubject }) => {
 
     } catch (error) {
       logError('HandleDelete', error, { operationId, subjectId });
-      toast.error('Failed to delete subject');
     } finally {
       setIsDeleting(false);
     }
@@ -1017,13 +1014,12 @@ const SubjectsView = ({ onSelectSubject }) => {
     try {
       logOperation('ToggleFavorite', 'triggered', { subjectId });
       if (!subjectId) {
-        throw new Error('Invalid subject ID');
+        toast.error('Invalid subject ID');
+        return;
       }
       await toggleFavorite(subjectId);
-      toast.success('Favorite status updated');
     } catch (error) {
       logError('ToggleFavorite', error, { subjectId });
-      toast.error('Failed to update favorite status');
     }
   }, [toggleFavorite]);
 
@@ -1031,13 +1027,12 @@ const SubjectsView = ({ onSelectSubject }) => {
     try {
       logOperation('ToggleArchive', 'triggered', { subjectId });
       if (!subjectId) {
-        throw new Error('Invalid subject ID');
+        toast.error('Invalid subject ID');
+        return;
       }
       await toggleArchive(subjectId);
-      toast.success('Archive status updated');
     } catch (error) {
       logError('ToggleArchive', error, { subjectId });
-      toast.error('Failed to update archive status');
     }
   }, [toggleArchive]);
 
@@ -1331,6 +1326,7 @@ const SubjectsView = ({ onSelectSubject }) => {
               onPageChange={handlePageChange}
               itemsPerPage={ITEMS_PER_PAGE}
               totalItems={filteredSubjects.length}
+              itemLabel="subjects"
               disabled={isSubmitting || isDeleting}
             />
           )}

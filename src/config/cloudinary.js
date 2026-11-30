@@ -13,8 +13,8 @@ const validateConfig = () => {
   if (!cloudinaryConfig.uploadPreset) missing.push('VITE_CLOUDINARY_UPLOAD_PRESET');
   
   if (missing.length > 0) {
-    console.error('❌ Missing Cloudinary config:', missing);
-    throw new Error(`Cloudinary configuration incomplete. Missing: ${missing.join(', ')}`);
+    console.warn('⚠️ Missing Cloudinary config:', missing);
+    return false;
   }
   
   console.log('✅ Cloudinary configured successfully');
@@ -25,10 +25,12 @@ const validateConfig = () => {
 validateConfig();
 
 // Export configuration
-export { cloudinaryConfig };
+export { cloudinaryConfig, validateConfig };
 
 // Upload URL
-export const CLOUDINARY_UPLOAD_URL = `https://api.cloudinary.com/v1_1/${cloudinaryConfig.cloudName}/auto/upload`;
+export const CLOUDINARY_UPLOAD_URL = cloudinaryConfig.cloudName
+  ? `https://api.cloudinary.com/v1_1/${cloudinaryConfig.cloudName}/auto/upload`
+  : '';
 
 // File size limits (10MB)
 export const MAX_FILE_SIZE = 10 * 1024 * 1024;

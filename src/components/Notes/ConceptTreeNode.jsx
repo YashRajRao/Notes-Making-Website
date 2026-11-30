@@ -22,7 +22,7 @@ const ConceptTreeNode = ({
     4: 'pl-8 bg-gradient-to-r from-gray-300/20 to-transparent',
   };
 
-  const levelClass = levelStyles[Math.min(level, 4)] || `pl-${Math.min(level * 2, 12)}`;
+  const levelClass = levelStyles[Math.min(level, 4)] || 'pl-8 bg-gradient-to-r from-gray-300/20 to-transparent';
 
   const handleToggle = (e) => {
     e.stopPropagation();

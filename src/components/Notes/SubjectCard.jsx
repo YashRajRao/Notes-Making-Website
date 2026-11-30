@@ -510,7 +510,15 @@ const formatDateTime = (timestamp) => {
   if (!timestamp) return { date: 'N/A', time: '' };
   
   try {
-    const date = timestamp?.toDate ? timestamp.toDate() : new Date(timestamp);
+    const date = typeof timestamp?.toDate === 'function'
+      ? timestamp.toDate()
+      : typeof timestamp?.seconds === 'number'
+      ? new Date(timestamp.seconds * 1000)
+      : new Date(timestamp);
+
+    if (Number.isNaN(date.getTime())) {
+      return { date: 'N/A', time: '' };
+    }
     
     const dateOptions = { 
       year: 'numeric', 

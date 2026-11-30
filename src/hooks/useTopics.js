@@ -5,7 +5,6 @@ import {
   query, 
   where, 
   onSnapshot, 
-  orderBy, 
   getDocs, 
   doc, 
   getDoc 
@@ -17,26 +16,66 @@ import toast from 'react-hot-toast';
 export const useTopics = (subjectId) => {
   const [topics, setTopics] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const { currentUser } = useAuth();
 
   useEffect(() => {
     if (!subjectId || !currentUser) {
       setTopics([]);
       setLoading(false);
+      setError(null);
       return;
     }
 
-    const fetchTopics = async () => {
+    let isSubscribed = true;
+    let unsubscribe = () => {};
+
+    const fallbackFetchTopics = async () => {
+      try {
+        const topicsQuery = query(
+          collection(db, 'topics'),
+          where('subjectId', '==', subjectId),
+          where('userId', '==', currentUser.uid)
+        );
+        
+        const snapshot = await getDocs(topicsQuery);
+        if (!isSubscribed) return;
+
+        const topicsData = snapshot.docs
+          .map((topicDoc) => ({
+            id: topicDoc.id,
+            ...topicDoc.data(),
+          }))
+          .sort((a, b) => (a.order || 0) - (b.order || 0));
+        
+        setTopics(topicsData);
+        setError(null);
+      } catch (fallbackError) {
+        if (!isSubscribed) return;
+        console.error('Fallback topics fetch error:', fallbackError);
+        setError(fallbackError.message || 'Failed to load topics');
+        toast.error('Failed to load topics');
+      } finally {
+        if (isSubscribed) {
+          setLoading(false);
+        }
+      }
+    };
+
+    const setupTopicsListener = async () => {
       try {
         setLoading(true);
+        setError(null);
         
-        // Verify that the subject exists and belongs to the user
         const subjectRef = doc(db, 'subjects', subjectId);
         const subjectSnap = await getDoc(subjectRef);
         
+        if (!isSubscribed) return;
+
         if (!subjectSnap.exists()) {
           console.error('Subject not found');
           setTopics([]);
+          setError('Subject not found');
           setLoading(false);
           return;
         }
@@ -45,76 +84,61 @@ export const useTopics = (subjectId) => {
         if (subjectData.userId !== currentUser.uid) {
           console.error('Permission denied to access this subject');
           setTopics([]);
+          setError('Permission denied to access this subject');
           setLoading(false);
           return;
         }
         
-        // Query topics with the verified subject ID
         const topicsQuery = query(
           collection(db, 'topics'),
           where('subjectId', '==', subjectId),
-          where('userId', '==', currentUser.uid),
-          orderBy('order', 'asc')
+          where('userId', '==', currentUser.uid)
         );
         
-        const unsubscribe = onSnapshot(
+        unsubscribe = onSnapshot(
           topicsQuery,
           (snapshot) => {
-            const topicsData = snapshot.docs.map((doc) => ({
-              id: doc.id,
-              ...doc.data(),
-            }));
+            if (!isSubscribed) return;
+            const topicsData = snapshot.docs
+              .map((topicDoc) => ({
+                id: topicDoc.id,
+                ...topicDoc.data(),
+              }))
+              .sort((a, b) => (a.order || 0) - (b.order || 0));
             setTopics(topicsData);
+            setError(null);
             setLoading(false);
           },
-          (error) => {
-            console.error('Topics fetch error:', error);
+          (listenerError) => {
+            if (!isSubscribed) return;
+            console.error('Topics fetch error:', listenerError);
             
-            // Fallback to getDocs if onSnapshot fails
-            if (error.code === 'permission-denied') {
+            if (listenerError.code === 'permission-denied') {
               console.log('Falling back to getDocs for topics');
               fallbackFetchTopics();
             } else {
+              setError(listenerError.message || 'Failed to load topics');
               setLoading(false);
               toast.error('Failed to load topics');
             }
           }
         );
-        
-        return () => unsubscribe();
-      } catch (error) {
-        console.error('Error in topics setup:', error);
+      } catch (setupError) {
+        if (!isSubscribed) return;
+        console.error('Error in topics setup:', setupError);
+        setError(setupError.message || 'Error loading topics');
         setLoading(false);
         toast.error('Error loading topics');
       }
     };
     
-    const fallbackFetchTopics = async () => {
-      try {
-        const topicsQuery = query(
-          collection(db, 'topics'),
-          where('subjectId', '==', subjectId),
-          where('userId', '==', currentUser.uid),
-          orderBy('order', 'asc')
-        );
-        
-        const snapshot = await getDocs(topicsQuery);
-        const topicsData = snapshot.docs.map((doc) => ({
-          id: doc.id,
-          ...doc.data(),
-        }));
-        
-        setTopics(topicsData);
-      } catch (error) {
-        console.error('Fallback topics fetch error:', error);
-        toast.error('Failed to load topics');
-      } finally {
-        setLoading(false);
-      }
+    setupTopicsListener();
+
+    return () => {
+      isSubscribed = false;
+      unsubscribe();
     };
-    
-    fetchTopics();
   }, [subjectId, currentUser]);
 
-  return { topics, loading };
+  return { topics, loading, error };
 };

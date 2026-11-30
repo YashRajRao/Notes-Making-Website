@@ -7,6 +7,7 @@ const Pagination = ({
   onPageChange, 
   itemsPerPage,
   totalItems,
+  itemLabel = 'topics',
   disabled = false 
 }) => {
   // Calculate range of items being shown
@@ -92,7 +93,7 @@ const Pagination = ({
         <div className="text-sm text-gray-600">
           Showing <span className="font-bold text-gray-900">{startItem}</span> to{' '}
           <span className="font-bold text-gray-900">{endItem}</span> of{' '}
-          <span className="font-bold text-gray-900">{totalItems}</span> topics
+          <span className="font-bold text-gray-900">{totalItems}</span> {itemLabel}
         </div>
 
         {/* Page Controls */}

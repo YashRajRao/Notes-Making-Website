@@ -128,7 +128,10 @@ const LinksDisplay = ({ links = [] }) => {
   };
 
   const handleLinkClick = (url) => {
-    window.open(url, '_blank', 'noopener,noreferrer');
+    if (!url) return;
+    const trimmed = url.trim();
+    const safeUrl = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+    window.open(safeUrl, '_blank', 'noopener,noreferrer');
   };
 
   return (

@@ -1,11 +1,172 @@
 
 import { FiX, FiEdit2, FiClock, FiCalendar } from 'react-icons/fi';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import ImageDisplay from './ImageDisplay';
 import FilesList from './FilesList';
 import LinksDisplay from './LinksDisplay';
 import CodeSnippetsDisplay from './CodeSnippetsDisplay';
+
+const formatConceptDate = (timestamp) => {
+  if (!timestamp) return null;
+
+  try {
+    const date = typeof timestamp?.toDate === 'function'
+      ? timestamp.toDate()
+      : typeof timestamp?.seconds === 'number'
+      ? new Date(timestamp.seconds * 1000)
+      : new Date(timestamp);
+
+    if (Number.isNaN(date.getTime())) {
+      return null;
+    }
+
+    return date.toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+  } catch {
+    return null;
+  }
+};
+
+const parseInlineFormatting = (text) => {
+  if (!text) return null;
+
+  const tokens = text.split(/(`[^`]+`|\*\*[^*]+\*\*|\*[^*\n]+\*)/g);
+
+  return tokens.map((token, index) => {
+    if (!token) return null;
+
+    if (token.startsWith('`') && token.endsWith('`') && token.length > 2) {
+      return (
+        <code
+          key={index}
+          className="px-1.5 py-0.5 mx-0.5 bg-gray-200/80 text-gray-900 rounded font-mono text-[0.9em]"
+        >
+          {token.slice(1, -1)}
+        </code>
+      );
+    }
+
+    if (token.startsWith('**') && token.endsWith('**') && token.length > 4) {
+      return (
+        <strong key={index} className="font-bold text-gray-900">
+          {token.slice(2, -2)}
+        </strong>
+      );
+    }
+
+    if (token.startsWith('*') && token.endsWith('*') && token.length > 2) {
+      return (
+        <em key={index} className="italic text-gray-800">
+          {token.slice(1, -1)}
+        </em>
+      );
+    }
+
+    return token;
+  });
+};
+
+const renderFormattedNotes = (rawText) => {
+  if (!rawText) return null;
+
+  const lines = rawText.split('\n');
+  const elements = [];
+  let inCodeBlock = false;
+  let codeBlockLines = [];
+
+  lines.forEach((line, index) => {
+    const trimmed = line.trim();
+
+    if (trimmed.startsWith('```')) {
+      if (inCodeBlock) {
+        elements.push(
+          <pre
+            key={`code-${index}`}
+            className="my-3 p-3 sm:p-4 bg-gray-900 text-gray-100 rounded-xl overflow-x-auto font-mono text-xs sm:text-sm leading-relaxed"
+          >
+            <code>{codeBlockLines.join('\n')}</code>
+          </pre>
+        );
+        codeBlockLines = [];
+        inCodeBlock = false;
+      } else {
+        inCodeBlock = true;
+      }
+      return;
+    }
+
+    if (inCodeBlock) {
+      codeBlockLines.push(line);
+      return;
+    }
+
+    if (!trimmed) {
+      elements.push(<div key={`space-${index}`} className="h-3" />);
+      return;
+    }
+
+    if (line.startsWith('### ')) {
+      elements.push(
+        <h3 key={index} className="text-base sm:text-lg lg:text-xl font-bold text-gray-900 mt-4 mb-1.5">
+          {parseInlineFormatting(line.slice(4))}
+        </h3>
+      );
+      return;
+    }
+
+    if (line.startsWith('## ')) {
+      elements.push(
+        <h2 key={index} className="text-lg sm:text-xl lg:text-2xl font-bold text-gray-900 mt-5 mb-2">
+          {parseInlineFormatting(line.slice(3))}
+        </h2>
+      );
+      return;
+    }
+
+    if (line.startsWith('# ')) {
+      elements.push(
+        <h1 key={index} className="text-xl sm:text-2xl lg:text-3xl font-bold text-gray-900 mt-5 mb-2">
+          {parseInlineFormatting(line.slice(2))}
+        </h1>
+      );
+      return;
+    }
+
+    const bulletMatch = line.match(/^(\s*)(?:•|-|\*)\s+(.*)$/);
+    if (bulletMatch) {
+      elements.push(
+        <div key={index} className="flex items-start gap-2.5 pl-2 my-1">
+          <span className="text-gray-900 font-bold select-none">•</span>
+          <span className="flex-1 whitespace-pre-wrap">{parseInlineFormatting(bulletMatch[2])}</span>
+        </div>
+      );
+      return;
+    }
+
+    elements.push(
+      <p key={index} className="whitespace-pre-wrap my-1">
+        {parseInlineFormatting(line)}
+      </p>
+    );
+  });
+
+  if (inCodeBlock && codeBlockLines.length > 0) {
+    elements.push(
+      <pre
+        key="code-unclosed"
+        className="my-3 p-3 sm:p-4 bg-gray-900 text-gray-100 rounded-xl overflow-x-auto font-mono text-xs sm:text-sm leading-relaxed"
+      >
+        <code>{codeBlockLines.join('\n')}</code>
+      </pre>
+    );
+  }
+
+  return elements;
+};
 
 const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
   const [activeTab, setActiveTab] = useState(null);
@@ -20,7 +181,7 @@ const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
         icon: '📝',
         label: 'Notes',
         shortLabel: 'Notes',
-        hasContent: Boolean(concept.content.content),
+        hasContent: Boolean(concept.content.content && concept.content.content.trim()),
         count: null
       },
       {
@@ -61,8 +222,15 @@ const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
   }, [concept]);
 
   // Set default active tab
-  useMemo(() => {
-    if (availableTabs.length > 0 && !activeTab) {
+  useEffect(() => {
+    if (availableTabs.length === 0) {
+      if (activeTab !== null) {
+        setActiveTab(null);
+      }
+      return;
+    }
+
+    if (!activeTab || !availableTabs.some((tab) => tab.id === activeTab)) {
       setActiveTab(availableTabs[0].id);
     }
   }, [availableTabs, activeTab]);
@@ -70,6 +238,10 @@ const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
   if (!isOpen || !concept) return null;
 
   const hasContent = availableTabs.length > 0;
+  const createdDate = formatConceptDate(concept.createdAt);
+  const updatedDate = formatConceptDate(
+    concept.updatedAt || concept.lastModified || concept.content?.metadata?.lastModified
+  );
 
   // Render tab content
   const renderTabContent = () => {
@@ -87,8 +259,8 @@ const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
             className="w-full"
           >
             <div className="bg-gradient-to-br from-gray-50 to-slate-50 rounded-xl p-4 sm:p-6 lg:p-8 border-2 border-gray-100">
-              <div className="text-sm sm:text-base lg:text-lg text-gray-700 whitespace-pre-wrap leading-relaxed">
-                {concept.content.content}
+              <div className="text-sm sm:text-base lg:text-lg text-gray-700 leading-relaxed">
+                {renderFormattedNotes(concept.content.content)}
               </div>
             </div>
           </motion.div>
@@ -186,26 +358,18 @@ const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
               
               {/* Metadata */}
               <div className="flex flex-wrap items-center gap-3 sm:gap-4 mt-3 sm:mt-4 text-xs sm:text-sm text-gray-500">
-                {concept.createdAt && (
+                {createdDate && (
                   <span className="inline-flex items-center gap-1.5 font-medium">
                     <FiCalendar className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                     <span className="hidden xs:inline">Created </span>
-                    {new Date(concept.createdAt).toLocaleDateString('en-US', { 
-                      month: 'short', 
-                      day: 'numeric',
-                      year: 'numeric'
-                    })}
+                    {createdDate}
                   </span>
                 )}
-                {concept.lastModified && (
+                {updatedDate && (
                   <span className="inline-flex items-center gap-1.5 font-medium">
                     <FiClock className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                     <span className="hidden xs:inline">Updated </span>
-                    {new Date(concept.lastModified).toLocaleDateString('en-US', { 
-                      month: 'short', 
-                      day: 'numeric',
-                      year: 'numeric'
-                    })}
+                    {updatedDate}
                   </span>
                 )}
               </div>

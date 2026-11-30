@@ -1,5 +1,5 @@
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { FiEdit2, FiTrash2, FiChevronDown, FiEye, FiPlus } from 'react-icons/fi';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useConcepts } from '../../hooks/useConcepts';
@@ -12,12 +12,36 @@ const ConceptCard = ({
   onDelete, 
   onAddConcept,
   onView,
+  registerConcept,
+  activeConceptId,
+  allConcepts = [],
   disabled = false 
 }) => {
   const [isExpanded, setIsExpanded] = useState(false);
   const { concepts: childConcepts, loading: childLoading } = useConcepts(concept.id, 'concept');
 
-  const indentClass = `ml-${Math.min(level * 4, 16)}`;
+  useEffect(() => {
+    if (!activeConceptId || activeConceptId === concept.id || allConcepts.length === 0) {
+      return;
+    }
+
+    let current = allConcepts.find((item) => item.id === activeConceptId);
+    while (current && current.parentType === 'concept') {
+      if (current.parentId === concept.id) {
+        setIsExpanded(true);
+        break;
+      }
+      current = allConcepts.find((item) => item.id === current.parentId);
+    }
+  }, [activeConceptId, concept.id, allConcepts]);
+
+  const indentClasses = {
+    2: 'ml-0 sm:ml-2',
+    3: 'ml-3 sm:ml-6',
+    4: 'ml-6 sm:ml-10',
+    5: 'ml-8 sm:ml-14',
+  };
+  const indentClass = indentClasses[Math.min(level, 5)] || 'ml-8 sm:ml-16';
   
   const borderColors = [
     'border-l-gray-700', 
@@ -180,16 +204,28 @@ const ConceptCard = ({
                 </div>
               ) : (
                 childConcepts.map((childConcept) => (
-                  <ConceptCard
+                  <div
                     key={childConcept.id}
-                    concept={childConcept}
-                    level={level + 1}
-                    onEdit={onEdit}
-                    onDelete={onDelete}
-                    onAddConcept={onAddConcept}
-                    onView={onView}
-                    disabled={disabled}
-                  />
+                    ref={(el) => registerConcept && registerConcept(childConcept.id, el)}
+                    className={`transition-all duration-500 ${
+                      activeConceptId === childConcept.id
+                        ? 'ring-4 ring-gray-900 ring-opacity-20 rounded-xl'
+                        : ''
+                    }`}
+                  >
+                    <ConceptCard
+                      concept={childConcept}
+                      level={level + 1}
+                      onEdit={onEdit}
+                      onDelete={onDelete}
+                      onAddConcept={onAddConcept}
+                      onView={onView}
+                      registerConcept={registerConcept}
+                      activeConceptId={activeConceptId}
+                      allConcepts={allConcepts}
+                      disabled={disabled}
+                    />
+                  </div>
                 ))
               )}
             </div>

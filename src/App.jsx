@@ -143,7 +143,7 @@
 // }
 
 // export default App; 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import ErrorBoundary from './components/Common/ErrorBoundary';
@@ -161,6 +161,12 @@ function AppContent() {
   const [showLogin, setShowLogin] = useState(true);
   const [selectedSubject, setSelectedSubject] = useState(null);
   const [breadcrumbPath, setBreadcrumbPath] = useState([]);
+
+  useEffect(() => {
+    setSelectedSubject(null);
+    setBreadcrumbPath([]);
+    setShowLogin(true);
+  }, [currentUser?.uid]);
 
   const handleSelectSubject = (subject) => {
     try {
@@ -188,7 +194,9 @@ function AppContent() {
         console.log('[App] Navigated to home');
       } else if (item.type === 'subject') {
         // Navigate to subject
-        setSelectedSubject({ id: item.id, title: item.name, icon: item.icon });
+        setSelectedSubject((prev) =>
+          prev?.id === item.id ? prev : { id: item.id, title: item.name, icon: item.icon }
+        );
         setBreadcrumbPath([item]);
         console.log('[App] Navigated to subject:', item.id);
       }
@@ -243,8 +251,16 @@ function AppContent() {
             )}
           </ErrorBoundary>
         </main>
+      </div>
+    </ErrorBoundary>
+  );
+}
 
-        {/* Toast Notifications */}
+function App() {
+  return (
+    <ErrorBoundary>
+      <AuthProvider>
+        <AppContent />
         <Toaster
           position="top-right"
           toastOptions={{
@@ -293,16 +309,6 @@ function AppContent() {
             },
           }}
         />
-      </div>
-    </ErrorBoundary>
-  );
-}
-
-function App() {
-  return (
-    <ErrorBoundary>
-      <AuthProvider>
-        <AppContent />
       </AuthProvider>
     </ErrorBoundary>
   );

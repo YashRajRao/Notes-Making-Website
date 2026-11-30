@@ -61,7 +61,6 @@ const Header = () => {
       await logout();
     } catch (error) {
       console.error('Failed to log out', error);
-      alert('Failed to logout. Please try again.');
     }
   };
 

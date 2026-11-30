@@ -5,7 +5,6 @@ export const fixExistingConcepts = async (userId) => {
   try {
     console.log('🔧 Starting concept fix...');
     
-    // Get all concepts for user
     const conceptsQuery = query(
       collection(db, 'concepts'),
       where('userId', '==', userId)
@@ -14,42 +13,49 @@ export const fixExistingConcepts = async (userId) => {
     const snapshot = await getDocs(conceptsQuery);
     console.log(`📊 Found ${snapshot.size} concepts to check`);
     
+    const conceptMap = new Map();
+    snapshot.docs.forEach((conceptDoc) => {
+      conceptMap.set(conceptDoc.id, { ...conceptDoc.data() });
+    });
+
+    const resolveTopicId = (conceptId, visited = new Set()) => {
+      if (!conceptId || visited.has(conceptId)) return null;
+      visited.add(conceptId);
+
+      const data = conceptMap.get(conceptId);
+      if (!data) return null;
+
+      if (data.topicId) {
+        return data.topicId;
+      }
+
+      if (data.parentType === 'topic' && data.parentId) {
+        return data.parentId;
+      }
+
+      if (data.parentType === 'concept' && data.parentId) {
+        return resolveTopicId(data.parentId, visited);
+      }
+
+      return null;
+    };
+
     let fixedCount = 0;
     let skippedCount = 0;
     
     for (const conceptDoc of snapshot.docs) {
-      const conceptData = conceptDoc.data();
+      const conceptData = conceptMap.get(conceptDoc.id);
       
-      // Check if topicId is missing
       if (!conceptData.topicId) {
         console.log(`⚠️ Concept ${conceptDoc.id} missing topicId`);
         
-        // Try to get topicId from parent
-        let topicId = null;
-        
-        if (conceptData.parentType === 'topic') {
-          // Parent is topic, use parentId as topicId
-          topicId = conceptData.parentId;
-        } else if (conceptData.parentType === 'concept' && conceptData.parentId) {
-          // Parent is concept, get topicId from parent
-          const parentDoc = await getDocs(
-            query(
-              collection(db, 'concepts'),
-              where('__name__', '==', conceptData.parentId)
-            )
-          );
-          
-          if (!parentDoc.empty) {
-            const parentData = parentDoc.docs[0].data();
-            topicId = parentData.topicId;
-          }
-        }
+        const topicId = resolveTopicId(conceptDoc.id);
         
         if (topicId) {
-          // Update concept with topicId
           await updateDoc(doc(db, 'concepts', conceptDoc.id), {
             topicId: topicId
           });
+          conceptData.topicId = topicId;
           
           console.log(`✅ Fixed concept ${conceptDoc.id} with topicId: ${topicId}`);
           fixedCount++;

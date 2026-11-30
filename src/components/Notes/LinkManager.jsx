@@ -304,7 +304,7 @@
 // };
 
 // export default LinkManager; 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { FiLink, FiTrash2, FiExternalLink, FiYoutube, FiFileText } from 'react-icons/fi';
 import toast from 'react-hot-toast';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -318,6 +318,10 @@ const LinkManager = ({ links = [], onLinksChange }) => {
     description: '',
     category: 'reference',
   });
+
+  useEffect(() => {
+    setLocalLinks(links);
+  }, [links]);
 
   const fetchLinkMetadata = async (url) => {
     try {
@@ -333,24 +337,36 @@ const LinkManager = ({ links = [], onLinksChange }) => {
       }
 
       return { title: hostname, favicon: '🔗', category: 'reference' };
-    } catch (error) {
+    } catch {
       return { title: 'Link', favicon: '🔗', category: 'reference' };
     }
   };
 
   const addLink = async () => {
-    if (!newLink.url.trim()) {
+    const trimmedUrl = newLink.url.trim();
+    if (!trimmedUrl) {
+      toast.error('Please enter a valid URL');
+      return;
+    }
+
+    const normalizedUrl = /^https?:\/\//i.test(trimmedUrl)
+      ? trimmedUrl
+      : `https://${trimmedUrl}`;
+
+    try {
+      new URL(normalizedUrl);
+    } catch {
       toast.error('Please enter a valid URL');
       return;
     }
 
     try {
-      const metadata = await fetchLinkMetadata(newLink.url);
+      const metadata = await fetchLinkMetadata(normalizedUrl);
 
       const linkData = {
-        url: newLink.url,
-        title: newLink.title || metadata.title,
-        description: newLink.description,
+        url: normalizedUrl,
+        title: newLink.title.trim() || metadata.title,
+        description: newLink.description.trim(),
         category: newLink.category,
         favicon: metadata.favicon,
         addedAt: new Date().toISOString(),
@@ -364,7 +380,7 @@ const LinkManager = ({ links = [], onLinksChange }) => {
       setNewLink({ url: '', title: '', description: '', category: 'reference' });
       setShowAddForm(false);
       toast.success('Link added successfully!');
-    } catch (error) {
+    } catch {
       toast.error('Failed to add link');
     }
   };
@@ -377,8 +393,9 @@ const LinkManager = ({ links = [], onLinksChange }) => {
   };
 
   const incrementVisitCount = (index) => {
-    const updatedLinks = [...localLinks];
-    updatedLinks[index].visitCount += 1;
+    const updatedLinks = localLinks.map((item, i) =>
+      i === index ? { ...item, visitCount: (item.visitCount || 0) + 1 } : item
+    );
     setLocalLinks(updatedLinks);
     onLinksChange(updatedLinks);
   };

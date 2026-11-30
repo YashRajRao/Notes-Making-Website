@@ -5,7 +5,6 @@ import {
   query, 
   where, 
   onSnapshot, 
-  orderBy,
   getDocs 
 } from 'firebase/firestore';
 import { db } from '../config/firebase';
@@ -23,7 +22,7 @@ const logOperation = (operation, status, details = {}) => {
     ...details
   };
   
-  if (process.env.NODE_ENV === 'development') {
+  if (import.meta.env.DEV) {
     console.log(`[useConcepts] ${operation}:`, log);
   }
   
@@ -38,7 +37,7 @@ const logError = (context, error, additionalInfo = {}) => {
     context,
     error: error.message,
     code: error.code,
-    stack: process.env.NODE_ENV === 'development' ? error.stack : undefined,
+    stack: import.meta.env.DEV ? error.stack : undefined,
     timestamp: new Date().toISOString(),
     ...additionalInfo
   };
@@ -52,43 +51,39 @@ const logError = (context, error, additionalInfo = {}) => {
 };
 
 // ============================================
-// CONTENT PARSING UTILITY (CRITICAL FIX)
+// CONTENT PARSING UTILITY
 // ============================================
 const parseConceptContent = (content) => {
   if (!content) {
     return null;
   }
   
-  // ✅ If already an object, validate and return
   if (typeof content === 'object' && content !== null) {
-    // Validate structure
     const hasValidStructure = 
       typeof content.content === 'string' &&
       Array.isArray(content.images) &&
       Array.isArray(content.files) &&
       Array.isArray(content.links) &&
-       Array.isArray(content.codeSnippets); 
+      Array.isArray(content.codeSnippets); 
     
     if (hasValidStructure) {
       return content;
     }
     
-    // If invalid structure but object, try to fix
     return {
       content: content.content || '',
       images: Array.isArray(content.images) ? content.images : [],
       files: Array.isArray(content.files) ? content.files : [],
       links: Array.isArray(content.links) ? content.links : [],
+      codeSnippets: Array.isArray(content.codeSnippets) ? content.codeSnippets : [],
       metadata: content.metadata || {}
     };
   }
   
-  // ✅ If string, parse to object
   if (typeof content === 'string') {
     try {
       const parsed = JSON.parse(content);
       
-      // Validate parsed result
       if (typeof parsed === 'object' && parsed !== null) {
         const validContent = {
           content: parsed.content || '',
@@ -99,7 +94,7 @@ const parseConceptContent = (content) => {
           metadata: parsed.metadata || {}
         };
         
-        if (process.env.NODE_ENV === 'development') {
+        if (import.meta.env.DEV) {
           console.log('✅ [useConcepts] Content parsed successfully:', {
             hasText: !!(validContent.content && validContent.content.trim()),
             imagesCount: validContent.images.length,
@@ -123,9 +118,47 @@ const parseConceptContent = (content) => {
     }
   }
   
-  // Unknown type
   console.warn('⚠️ [useConcepts] Unknown content type:', typeof content);
   return null;
+};
+
+const mapConceptDoc = (conceptDoc) => {
+  const data = conceptDoc.data();
+  const parsedContent = parseConceptContent(data.content);
+
+  const validConcept = {
+    id: conceptDoc.id,
+    title: data.title || '',
+    description: data.description || '',
+    content: parsedContent,
+    topicId: data.topicId || null,
+    parentId: data.parentId || null,
+    parentType: data.parentType || null,
+    type: data.type || 'concept',
+    level: data.level || 2,
+    order: data.order || 0,
+    userId: data.userId || null,
+    createdAt: data.createdAt || null,
+    updatedAt: data.updatedAt || null,
+  };
+
+  if (import.meta.env.DEV) {
+    console.log(`📦 [useConcepts] Concept ${conceptDoc.id}:`, {
+      title: validConcept.title,
+      hasRawContent: !!data.content,
+      contentType: typeof data.content,
+      hasParsedContent: !!parsedContent,
+      parsedStructure: parsedContent ? {
+        hasText: !!(parsedContent.content && parsedContent.content.trim()),
+        imagesCount: parsedContent.images?.length || 0,
+        filesCount: parsedContent.files?.length || 0,
+        linksCount: parsedContent.links?.length || 0,
+        codeSnippetsCount: parsedContent.codeSnippets?.length || 0
+      } : null
+    });
+  }
+
+  return validConcept;
 };
 
 // ============================================
@@ -155,14 +188,13 @@ const validateInputs = (parentId, parentType, currentUser) => {
 // ============================================
 // MAIN HOOK
 // ============================================
-export const useConcepts = (parentId, parentType) => {
+export const useConcepts = (parentId, parentType, includeDescendants = false) => {
   const [concepts, setConcepts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const { currentUser } = useAuth();
 
   useEffect(() => {
-    // Early return conditions
     if (!parentId || !currentUser) {
       setConcepts([]);
       setLoading(false);
@@ -173,7 +205,6 @@ export const useConcepts = (parentId, parentType) => {
       return;
     }
 
-    // Validate inputs
     try {
       validateInputs(parentId, parentType, currentUser);
     } catch (validationError) {
@@ -183,138 +214,37 @@ export const useConcepts = (parentId, parentType) => {
       return;
     }
 
-    let unsubscribe = () => {};
+    let unsubscribes = [];
     let isSubscribed = true;
+    let retryTimer = null;
 
-    // ============================================
-    // REALTIME LISTENER SETUP
-    // ============================================
-    const setupRealtimeListener = () => {
-      try {
-        logOperation('SetupListener', 'started', {
-          parentId, 
-          parentType,
-          userId: currentUser.uid 
-        });
+    const handleListenerError = (firestoreError) => {
+      if (!isSubscribed) return;
 
-        const conceptsQuery = query(
-          collection(db, 'concepts'),
-          where('parentId', '==', parentId),
-          where('parentType', '==', parentType),
-          where('userId', '==', currentUser.uid),
-          orderBy('order', 'asc')
-        );
-
-        unsubscribe = onSnapshot(
-          conceptsQuery,
-          (snapshot) => {
-            if (!isSubscribed) {
-              logOperation('SnapshotReceived', 'ignored', { 
-                reason: 'Component unmounted' 
-              });
-              return;
-            }
-
-            try {
-              // ✅ CRITICAL: Parse content for each concept
-              const conceptsData = snapshot.docs.map((doc) => {
-                const data = doc.data();
-                
-                // Parse content from STRING to OBJECT
-                const parsedContent = parseConceptContent(data.content);
-                
-                // Validate concept structure
-                const validConcept = {
-                  id: doc.id,
-                  title: data.title || '',
-                  description: data.description || '',
-                  content: parsedContent, // ✅ PARSED OBJECT
-                  topicId: data.topicId || null,
-                  parentId: data.parentId || null,
-                  parentType: data.parentType || null,
-                  type: data.type || 'concept',
-                  level: data.level || 2,
-                  order: data.order || 0,
-                  userId: data.userId || null,
-                  createdAt: data.createdAt || null,
-                  updatedAt: data.updatedAt || null,
-                };
-                
-                // Debug log in development
-                if (process.env.NODE_ENV === 'development') {
-                  console.log(`📦 [useConcepts] Concept ${doc.id}:`, {
-                    title: validConcept.title,
-                    hasRawContent: !!data.content,
-                    contentType: typeof data.content,
-                    hasParsedContent: !!parsedContent,
-                    parsedStructure: parsedContent ? {
-                      hasText: !!(parsedContent.content && parsedContent.content.trim()),
-                      imagesCount: parsedContent.images?.length || 0,
-                      filesCount: parsedContent.files?.length || 0,
-                      linksCount: parsedContent.links?.length || 0
-                    } : null
-                  });
-                }
-                
-                return validConcept;
-              });
-              
-              logOperation('FetchConcepts', 'success', { 
-                parentId,
-                parentType,
-                count: conceptsData.length,
-                userId: currentUser.uid 
-              });
-              
-              setConcepts(conceptsData);
-              setError(null);
-              setLoading(false);
-            } catch (parseError) {
-              logError('DataParsing', parseError, { parentId, parentType });
-              setError('Failed to parse concepts data');
-              setLoading(false);
-              toast.error('Failed to process concepts data');
-            }
-          },
-          (firestoreError) => {
-            if (!isSubscribed) return;
-
-            logError('RealtimeListener', firestoreError, { 
-              parentId, 
-              parentType, 
-              userId: currentUser.uid 
-            });
-            
-            // Handle specific error cases
-            if (firestoreError.code === 'permission-denied') {
-              logOperation('FallbackTriggered', 'permission-denied', { parentId });
-              toast.error('Limited access - using fallback mode');
-              fallbackFetchConcepts();
-            } else if (firestoreError.code === 'failed-precondition' || 
-                       firestoreError.message.includes('index')) {
-              logOperation('FallbackTriggered', 'missing-index', { parentId });
-              toast.error('Database index required. Please contact support.');
-              setError('Database configuration needed');
-              setLoading(false);
-            } else if (firestoreError.code === 'unavailable') {
-              logOperation('FallbackTriggered', 'network-error', { parentId });
-              toast.error('Network error. Retrying...');
-              // Retry after 2 seconds
-              setTimeout(() => {
-                if (isSubscribed) fallbackFetchConcepts();
-              }, 2000);
-            } else {
-              setError(firestoreError.message || 'Failed to load concepts');
-              setLoading(false);
-              toast.error('Failed to load concepts');
-            }
-          }
-        );
-      } catch (setupError) {
-        logError('SetupListener', setupError, { parentId, parentType });
-        setError('Failed to setup concepts listener');
+      logError('RealtimeListener', firestoreError, { 
+        parentId, 
+        parentType, 
+        userId: currentUser.uid 
+      });
+      
+      if (firestoreError.code === 'permission-denied') {
+        logOperation('FallbackTriggered', 'permission-denied', { parentId });
+        toast.error('Limited access - using fallback mode');
+        fallbackFetchConcepts();
+      } else if (firestoreError.code === 'failed-precondition' || 
+                 firestoreError.message.includes('index')) {
+        logOperation('FallbackTriggered', 'missing-index', { parentId });
+        fallbackFetchConcepts();
+      } else if (firestoreError.code === 'unavailable') {
+        logOperation('FallbackTriggered', 'network-error', { parentId });
+        toast.error('Network error. Retrying...');
+        retryTimer = setTimeout(() => {
+          if (isSubscribed) fallbackFetchConcepts();
+        }, 2000);
+      } else {
+        setError(firestoreError.message || 'Failed to load concepts');
         setLoading(false);
-        toast.error('Failed to initialize concepts');
+        toast.error('Failed to load concepts');
       }
     };
 
@@ -325,15 +255,23 @@ export const useConcepts = (parentId, parentType) => {
       try {
         logOperation('FallbackFetch', 'started', { parentId, parentType });
 
-        const conceptsQuery = query(
+        const directQuery = query(
           collection(db, 'concepts'),
           where('parentId', '==', parentId),
           where('parentType', '==', parentType),
-          where('userId', '==', currentUser.uid),
-          orderBy('order', 'asc')
+          where('userId', '==', currentUser.uid)
         );
-        
-        const snapshot = await getDocs(conceptsQuery);
+
+        const snapshots = [await getDocs(directQuery)];
+
+        if (parentType === 'topic' && includeDescendants) {
+          const topicConceptsQuery = query(
+            collection(db, 'concepts'),
+            where('topicId', '==', parentId),
+            where('userId', '==', currentUser.uid)
+          );
+          snapshots.push(await getDocs(topicConceptsQuery));
+        }
         
         if (!isSubscribed) {
           logOperation('FallbackFetch', 'aborted', { 
@@ -342,27 +280,16 @@ export const useConcepts = (parentId, parentType) => {
           return;
         }
 
-        // ✅ CRITICAL: Parse content in fallback too
-        const conceptsData = snapshot.docs.map((doc) => {
-          const data = doc.data();
-          const parsedContent = parseConceptContent(data.content);
-          
-          return {
-            id: doc.id,
-            title: data.title || '',
-            description: data.description || '',
-            content: parsedContent, // ✅ PARSED OBJECT
-            topicId: data.topicId || null,
-            parentId: data.parentId || null,
-            parentType: data.parentType || null,
-            type: data.type || 'concept',
-            level: data.level || 2,
-            order: data.order || 0,
-            userId: data.userId || null,
-            createdAt: data.createdAt || null,
-            updatedAt: data.updatedAt || null,
-          };
+        const mergedMap = new Map();
+        snapshots.forEach((snap) => {
+          snap.docs.forEach((conceptDoc) => {
+            mergedMap.set(conceptDoc.id, mapConceptDoc(conceptDoc));
+          });
         });
+
+        const conceptsData = Array.from(mergedMap.values()).sort(
+          (a, b) => (a.order || 0) - (b.order || 0)
+        );
         
         logOperation('FallbackFetch', 'success', { 
           parentId,
@@ -393,7 +320,133 @@ export const useConcepts = (parentId, parentType) => {
       }
     };
 
-    // Start realtime listener
+    // ============================================
+    // REALTIME LISTENER SETUP
+    // ============================================
+    const setupRealtimeListener = () => {
+      try {
+        logOperation('SetupListener', 'started', {
+          parentId, 
+          parentType,
+          includeDescendants,
+          userId: currentUser.uid 
+        });
+
+        const directQuery = query(
+          collection(db, 'concepts'),
+          where('parentId', '==', parentId),
+          where('parentType', '==', parentType),
+          where('userId', '==', currentUser.uid)
+        );
+
+        if (parentType === 'topic' && includeDescendants) {
+          const topicConceptsQuery = query(
+            collection(db, 'concepts'),
+            where('topicId', '==', parentId),
+            where('userId', '==', currentUser.uid)
+          );
+
+          let directDocs = [];
+          let topicDocs = [];
+          let directReady = false;
+          let topicReady = false;
+
+          const updateCombinedConcepts = () => {
+            if (!isSubscribed) return;
+            try {
+              const mergedMap = new Map();
+              directDocs.forEach((conceptDoc) => {
+                mergedMap.set(conceptDoc.id, mapConceptDoc(conceptDoc));
+              });
+              topicDocs.forEach((conceptDoc) => {
+                mergedMap.set(conceptDoc.id, mapConceptDoc(conceptDoc));
+              });
+
+              const conceptsData = Array.from(mergedMap.values()).sort(
+                (a, b) => (a.order || 0) - (b.order || 0)
+              );
+
+              setConcepts(conceptsData);
+              setError(null);
+              if (directReady && topicReady) {
+                setLoading(false);
+              }
+            } catch (parseError) {
+              logError('DataParsing', parseError, { parentId, parentType });
+              setError('Failed to parse concepts data');
+              setLoading(false);
+              toast.error('Failed to process concepts data');
+            }
+          };
+
+          const unsubDirect = onSnapshot(
+            directQuery,
+            (snapshot) => {
+              directDocs = snapshot.docs;
+              directReady = true;
+              updateCombinedConcepts();
+            },
+            handleListenerError
+          );
+
+          const unsubTopic = onSnapshot(
+            topicConceptsQuery,
+            (snapshot) => {
+              topicDocs = snapshot.docs;
+              topicReady = true;
+              updateCombinedConcepts();
+            },
+            handleListenerError
+          );
+
+          unsubscribes = [unsubDirect, unsubTopic];
+          return;
+        }
+
+        const unsubSingle = onSnapshot(
+          directQuery,
+          (snapshot) => {
+            if (!isSubscribed) {
+              logOperation('SnapshotReceived', 'ignored', { 
+                reason: 'Component unmounted' 
+              });
+              return;
+            }
+
+            try {
+              const conceptsData = snapshot.docs
+                .map(mapConceptDoc)
+                .sort((a, b) => (a.order || 0) - (b.order || 0));
+              
+              logOperation('FetchConcepts', 'success', { 
+                parentId,
+                parentType,
+                count: conceptsData.length,
+                userId: currentUser.uid 
+              });
+              
+              setConcepts(conceptsData);
+              setError(null);
+              setLoading(false);
+            } catch (parseError) {
+              logError('DataParsing', parseError, { parentId, parentType });
+              setError('Failed to parse concepts data');
+              setLoading(false);
+              toast.error('Failed to process concepts data');
+            }
+          },
+          handleListenerError
+        );
+
+        unsubscribes = [unsubSingle];
+      } catch (setupError) {
+        logError('SetupListener', setupError, { parentId, parentType });
+        setError('Failed to setup concepts listener');
+        setLoading(false);
+        toast.error('Failed to initialize concepts');
+      }
+    };
+
     setupRealtimeListener();
 
     // ============================================
@@ -401,13 +454,16 @@ export const useConcepts = (parentId, parentType) => {
     // ============================================
     return () => {
       isSubscribed = false;
-      unsubscribe();
+      if (retryTimer) {
+        clearTimeout(retryTimer);
+      }
+      unsubscribes.forEach((unsub) => unsub());
       logOperation('Cleanup', 'success', { 
         parentId,
         component: 'useConcepts' 
       });
     };
-  }, [parentId, parentType, currentUser]);
+  }, [parentId, parentType, includeDescendants, currentUser]);
 
   return { 
     concepts, 

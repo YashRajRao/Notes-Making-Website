@@ -169,7 +169,7 @@
 // };
 
 // export default FileUploader; 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useDropzone } from 'react-dropzone';
 import { FiUpload, FiFile, FiX, FiDownload, FiTrash2 } from 'react-icons/fi';
 import { useUpload } from '../../hooks/useUpload';
@@ -179,6 +179,10 @@ import { motion, AnimatePresence } from 'framer-motion';
 const FileUploader = ({ files = [], onFilesChange }) => {
   const { uploadToCloudinary, uploading, progress } = useUpload();
   const [localFiles, setLocalFiles] = useState(files);
+
+  useEffect(() => {
+    setLocalFiles(files);
+  }, [files]);
 
   const onDrop = async (acceptedFiles) => {
     if (acceptedFiles.length === 0) return;
@@ -201,6 +205,8 @@ const FileUploader = ({ files = [], onFilesChange }) => {
 
     const uploadedFiles = await Promise.all(uploadPromises);
     const validFiles = uploadedFiles.filter((f) => f !== null);
+
+    if (validFiles.length === 0) return;
 
     const updatedFiles = [...localFiles, ...validFiles];
     setLocalFiles(updatedFiles);
@@ -238,7 +244,8 @@ const FileUploader = ({ files = [], onFilesChange }) => {
     return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
   };
 
-  const getFileIcon = (type) => {
+  const getFileIcon = (type = '') => {
+    if (!type) return '📁';
     if (type.includes('pdf')) return '📄';
     if (type.includes('word')) return '📝';
     if (type.includes('sheet') || type.includes('excel')) return '📊';

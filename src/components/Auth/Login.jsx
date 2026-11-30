@@ -134,7 +134,8 @@ const Login = ({ onToggle }) => {
   });
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const { login } = useAuth();
+  const [resetting, setResetting] = useState(false);
+  const { login, resetPassword } = useAuth();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -142,12 +143,26 @@ const Login = ({ onToggle }) => {
 
     try {
       await login(formData.email, formData.password);
-      toast.success('Welcome back! 🎉');
     } catch (error) {
       console.error('Login error:', error);
-      toast.error('Login failed. Please check your credentials.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleForgotPassword = async () => {
+    if (!formData.email.trim()) {
+      toast.error('Please enter your email address first');
+      return;
+    }
+
+    setResetting(true);
+    try {
+      await resetPassword(formData.email);
+    } catch (error) {
+      console.error('Password reset error:', error);
+    } finally {
+      setResetting(false);
     }
   };
 
@@ -221,7 +236,7 @@ const Login = ({ onToggle }) => {
             transition={{ delay: 0.5 }}
           >
             <label className="block text-xs sm:text-sm font-semibold text-gray-800 mb-2 tracking-wide uppercase">
-              New Email Address
+              Email Address
             </label>
             <div className="relative group">
               <div className="absolute left-3 sm:left-4 top-1/2 transform -translate-y-1/2 text-gray-400 group-focus-within:text-gray-700 transition-colors duration-200">
@@ -246,9 +261,19 @@ const Login = ({ onToggle }) => {
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: 0.6 }}
           >
-            <label className="block text-xs sm:text-sm font-semibold text-gray-800 mb-2 tracking-wide uppercase">
-              Password
-            </label>
+            <div className="flex items-center justify-between mb-2">
+              <label className="block text-xs sm:text-sm font-semibold text-gray-800 tracking-wide uppercase">
+                Password
+              </label>
+              <button
+                type="button"
+                onClick={handleForgotPassword}
+                disabled={loading || resetting}
+                className="text-xs sm:text-sm font-semibold text-gray-600 hover:text-gray-900 hover:underline transition-colors disabled:opacity-50"
+              >
+                {resetting ? 'Sending...' : 'Forgot password?'}
+              </button>
+            </div>
             <div className="relative group">
               <div className="absolute left-3 sm:left-4 top-1/2 transform -translate-y-1/2 text-gray-400 group-focus-within:text-gray-700 transition-colors duration-200">
                 <FiLock className="text-base sm:text-lg" strokeWidth={2} />

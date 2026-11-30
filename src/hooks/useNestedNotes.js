@@ -28,7 +28,7 @@ const logOperation = (operation, status, details = {}) => {
     timestamp: new Date().toISOString(),
     ...details
   };
-  if (process.env.NODE_ENV === 'development') {
+  if (import.meta.env.DEV) {
     console.log(`[useNestedNotes] ${operation}:`, log);
   }
   return log;
@@ -402,6 +402,38 @@ export const useNestedNotes = () => {
   // ============================================
   // DELETE SUBJECT
   // ============================================
+  // ============================================
+  // GET ALL NESTED CONCEPTS (Recursive Helper)
+  // ============================================
+  const getAllNestedConcepts = useCallback(async (conceptId) => {
+    const collectNested = async (targetId) => {
+      const ids = [];
+
+      try {
+        const childQuery = query(
+          collection(db, 'concepts'),
+          where('parentId', '==', targetId),
+          where('userId', '==', currentUser.uid)
+        );
+
+        const snapshot = await getDocs(childQuery);
+
+        for (const docSnap of snapshot.docs) {
+          ids.push(docSnap.id);
+          const grandChildren = await collectNested(docSnap.id);
+          ids.push(...grandChildren);
+        }
+      } catch (error) {
+        logError('GetAllNestedConcepts', error, { conceptId: targetId });
+      }
+
+      return ids;
+    };
+
+    if (!currentUser || !conceptId) return [];
+    return collectNested(conceptId);
+  }, [currentUser]);
+
   const deleteSubject = useCallback(async (subjectId) => {
     const operationId = `delete-subject-${Date.now()}`;
 
@@ -422,25 +454,42 @@ export const useNestedNotes = () => {
       const topicsSnapshot = await getDocs(topicsQuery);
 
       const batch = writeBatch(db);
-      let conceptsCount = 0;
+      const conceptIdsToDelete = new Set();
 
       // Delete all concepts under each topic
       for (const topicDoc of topicsSnapshot.docs) {
-        const conceptsQuery = query(
+        const conceptsByTopicQuery = query(
           collection(db, 'concepts'),
           where('topicId', '==', topicDoc.id),
           where('userId', '==', currentUser.uid)
         );
 
-        const conceptsSnapshot = await getDocs(conceptsQuery);
-        
-        conceptsSnapshot.docs.forEach((conceptDoc) => {
-          batch.delete(conceptDoc.ref);
-          conceptsCount++;
-        });
+        const conceptsByParentQuery = query(
+          collection(db, 'concepts'),
+          where('parentId', '==', topicDoc.id),
+          where('parentType', '==', 'topic'),
+          where('userId', '==', currentUser.uid)
+        );
+
+        const [byTopicSnap, byParentSnap] = await Promise.all([
+          getDocs(conceptsByTopicQuery),
+          getDocs(conceptsByParentQuery),
+        ]);
+
+        byTopicSnap.docs.forEach((conceptDoc) => conceptIdsToDelete.add(conceptDoc.id));
+
+        for (const rootDoc of byParentSnap.docs) {
+          conceptIdsToDelete.add(rootDoc.id);
+          const nestedIds = await getAllNestedConcepts(rootDoc.id);
+          nestedIds.forEach((id) => conceptIdsToDelete.add(id));
+        }
 
         batch.delete(topicDoc.ref);
       }
+
+      conceptIdsToDelete.forEach((conceptId) => {
+        batch.delete(doc(db, 'concepts', conceptId));
+      });
 
       // Delete the subject document
       batch.delete(doc(db, 'subjects', subjectId));
@@ -451,11 +500,11 @@ export const useNestedNotes = () => {
         operationId, 
         subjectId,
         topicsDeleted: topicsSnapshot.size,
-        conceptsDeleted: conceptsCount
+        conceptsDeleted: conceptIdsToDelete.size
       });
 
       toast.success(
-        `Subject, ${topicsSnapshot.size} topic(s), and ${conceptsCount} concept(s) deleted!`
+        `Subject, ${topicsSnapshot.size} topic(s), and ${conceptIdsToDelete.size} concept(s) deleted!`
       );
 
     } catch (error) {
@@ -463,7 +512,7 @@ export const useNestedNotes = () => {
       toast.error(error.message || 'Failed to delete subject');
       throw error;
     }
-  }, [currentUser]);
+  }, [currentUser, getAllNestedConcepts]);
 
   // ============================================
   // TOGGLE FAVORITE
@@ -560,6 +609,81 @@ export const useNestedNotes = () => {
   }, [currentUser]);
 
   // ============================================
+  // UPDATE SUBJECT STATISTICS (Helper)
+  // ============================================
+  const updateSubjectStatistics = useCallback(async (subjectId) => {
+    try {
+      if (!currentUser || !subjectId) return;
+
+      const topicsQuery = query(
+        collection(db, 'topics'),
+        where('subjectId', '==', subjectId),
+        where('userId', '==', currentUser.uid)
+      );
+      const topicsSnapshot = await getDocs(topicsQuery);
+      const totalTopics = topicsSnapshot.size;
+
+      let completedTopics = 0;
+      topicsSnapshot.docs.forEach((topicDoc) => {
+        if (topicDoc.data().status === 'completed') {
+          completedTopics++;
+        }
+      });
+
+      const conceptIdSet = new Set();
+      for (const topicDoc of topicsSnapshot.docs) {
+        const byTopicQuery = query(
+          collection(db, 'concepts'),
+          where('topicId', '==', topicDoc.id),
+          where('userId', '==', currentUser.uid)
+        );
+        const byTopicSnap = await getDocs(byTopicQuery);
+        byTopicSnap.docs.forEach((cDoc) => conceptIdSet.add(cDoc.id));
+
+        const byParentQuery = query(
+          collection(db, 'concepts'),
+          where('parentId', '==', topicDoc.id),
+          where('parentType', '==', 'topic'),
+          where('userId', '==', currentUser.uid)
+        );
+        const byParentSnap = await getDocs(byParentQuery);
+        for (const cDoc of byParentSnap.docs) {
+          conceptIdSet.add(cDoc.id);
+          if (!cDoc.data().topicId) {
+            const nestedIds = await getAllNestedConcepts(cDoc.id);
+            nestedIds.forEach((id) => conceptIdSet.add(id));
+          }
+        }
+      }
+
+      const totalConcepts = conceptIdSet.size;
+
+      const subjectRef = doc(db, 'subjects', subjectId);
+      const subjectDoc = await getDoc(subjectRef);
+      if (subjectDoc.exists()) {
+        await updateDoc(subjectRef, {
+          statistics: {
+            totalTopics,
+            completedTopics,
+            totalConcepts,
+          },
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      logOperation('UpdateSubjectStatistics', 'success', {
+        subjectId,
+        totalTopics,
+        completedTopics,
+        totalConcepts,
+      });
+
+    } catch (error) {
+      logError('UpdateSubjectStatistics', error, { subjectId });
+    }
+  }, [currentUser, getAllNestedConcepts]);
+
+  // ============================================
   // CREATE TOPIC
   // ============================================
   const createTopic = useCallback(async (subjectId, topicData) => {
@@ -597,20 +721,7 @@ export const useNestedNotes = () => {
 
       const docRef = await addDoc(collection(db, 'topics'), topic);
 
-      // Update subject statistics
-      const subjectRef = doc(db, 'subjects', subjectId);
-      const subjectDoc = await getDoc(subjectRef);
-      
-      if (subjectDoc.exists()) {
-        const currentStats = subjectDoc.data().statistics || {};
-        await updateDoc(subjectRef, {
-          statistics: {
-            ...currentStats,
-            totalTopics: (currentStats.totalTopics || 0) + 1,
-          },
-          updatedAt: serverTimestamp(),
-        });
-      }
+      await updateSubjectStatistics(subjectId);
 
       logOperation('CreateTopic', 'success', { 
         operationId, 
@@ -625,7 +736,7 @@ export const useNestedNotes = () => {
       toast.error(error.message || 'Failed to create topic');
       throw error;
     }
-  }, [currentUser]);
+  }, [currentUser, updateSubjectStatistics]);
 
   // ============================================
   // UPDATE TOPIC
@@ -651,7 +762,9 @@ export const useNestedNotes = () => {
         throw new Error('Topic not found');
       }
 
-      if (topicDoc.data().userId !== currentUser.uid) {
+      const existingTopicData = topicDoc.data();
+
+      if (existingTopicData.userId !== currentUser.uid) {
         throw new Error('Permission denied');
       }
 
@@ -669,6 +782,10 @@ export const useNestedNotes = () => {
 
       await updateDoc(topicRef, updateData);
 
+      if (existingTopicData.subjectId) {
+        await updateSubjectStatistics(existingTopicData.subjectId);
+      }
+
       logOperation('UpdateTopic', 'success', { operationId, topicId });
       toast.success('Topic updated successfully!');
 
@@ -677,7 +794,7 @@ export const useNestedNotes = () => {
       toast.error(error.message || 'Failed to update topic');
       throw error;
     }
-  }, [currentUser]);
+  }, [currentUser, updateSubjectStatistics]);
 
   // ============================================
   // DELETE TOPIC
@@ -692,57 +809,69 @@ export const useNestedNotes = () => {
         throw new Error('User not authenticated');
       }
 
-      // Get all concepts under this topic
-      const conceptsQuery = query(
+      let resolvedSubjectId = subjectId;
+      if (!resolvedSubjectId) {
+        const topicSnap = await getDoc(doc(db, 'topics', topicId));
+        if (topicSnap.exists()) {
+          resolvedSubjectId = topicSnap.data().subjectId;
+        }
+      }
+
+      const conceptsByTopicQuery = query(
         collection(db, 'concepts'),
         where('topicId', '==', topicId),
         where('userId', '==', currentUser.uid)
       );
 
-      const conceptsSnapshot = await getDocs(conceptsQuery);
+      const conceptsByParentQuery = query(
+        collection(db, 'concepts'),
+        where('parentId', '==', topicId),
+        where('parentType', '==', 'topic'),
+        where('userId', '==', currentUser.uid)
+      );
+
+      const [byTopicSnap, byParentSnap] = await Promise.all([
+        getDocs(conceptsByTopicQuery),
+        getDocs(conceptsByParentQuery),
+      ]);
+
+      const conceptIdsToDelete = new Set();
+      byTopicSnap.docs.forEach((conceptDoc) => conceptIdsToDelete.add(conceptDoc.id));
+
+      for (const rootDoc of byParentSnap.docs) {
+        conceptIdsToDelete.add(rootDoc.id);
+        const nestedIds = await getAllNestedConcepts(rootDoc.id);
+        nestedIds.forEach((id) => conceptIdsToDelete.add(id));
+      }
 
       const batch = writeBatch(db);
 
-      conceptsSnapshot.docs.forEach((conceptDoc) => {
-        batch.delete(conceptDoc.ref);
+      conceptIdsToDelete.forEach((conceptId) => {
+        batch.delete(doc(db, 'concepts', conceptId));
       });
 
       batch.delete(doc(db, 'topics', topicId));
 
       await batch.commit();
 
-      // Update subject statistics
-      if (subjectId) {
-        const subjectRef = doc(db, 'subjects', subjectId);
-        const subjectDoc = await getDoc(subjectRef);
-        
-        if (subjectDoc.exists()) {
-          const currentStats = subjectDoc.data().statistics || {};
-          await updateDoc(subjectRef, {
-            statistics: {
-              ...currentStats,
-              totalTopics: Math.max(0, (currentStats.totalTopics || 0) - 1),
-              totalConcepts: Math.max(0, (currentStats.totalConcepts || 0) - conceptsSnapshot.size),
-            },
-            updatedAt: serverTimestamp(),
-          });
-        }
+      if (resolvedSubjectId) {
+        await updateSubjectStatistics(resolvedSubjectId);
       }
 
       logOperation('DeleteTopic', 'success', { 
         operationId, 
         topicId,
-        conceptsDeleted: conceptsSnapshot.size 
+        conceptsDeleted: conceptIdsToDelete.size 
       });
 
-      toast.success(`Topic and ${conceptsSnapshot.size} concept(s) deleted!`);
+      toast.success(`Topic and ${conceptIdsToDelete.size} concept(s) deleted!`);
 
     } catch (error) {
       logError('DeleteTopic', error, { operationId, topicId });
       toast.error(error.message || 'Failed to delete topic');
       throw error;
     }
-  }, [currentUser]);
+  }, [currentUser, getAllNestedConcepts, updateSubjectStatistics]);
 
   // ============================================
   // FETCH TOPICS (Real-time)
@@ -846,20 +975,19 @@ export const useNestedNotes = () => {
           ? conceptData.content 
           : JSON.parse(conceptData.content);
 
-        // Check if actually has content
         const hasAnyContent =
           (contentObj.content && contentObj.content.trim()) ||
           (contentObj.images && contentObj.images.length > 0) ||
           (contentObj.files && contentObj.files.length > 0) ||
-          (contentObj.links && contentObj.links.length > 0);
+          (contentObj.links && contentObj.links.length > 0) ||
+          (contentObj.codeSnippets && contentObj.codeSnippets.length > 0);
 
         if (hasAnyContent) {
           contentToSave = JSON.stringify(contentObj);
 
-          // Size Validation (Firestore limit 1MB)
           const sizeInBytes = new Blob([contentToSave]).size;
           
-          if (process.env.NODE_ENV === 'development') {
+          if (import.meta.env.DEV) {
             console.log('📦 Content size:', Math.round(sizeInBytes / 1024), 'KB');
           }
 
@@ -895,24 +1023,11 @@ export const useNestedNotes = () => {
       // Save to Firestore
       const docRef = await addDoc(collection(db, 'concepts'), concept);
 
-      // Update subject statistics
       const topicDoc = await getDoc(doc(db, 'topics', topicId));
       if (topicDoc.exists()) {
         const subjectId = topicDoc.data().subjectId;
         if (subjectId) {
-          const subjectRef = doc(db, 'subjects', subjectId);
-          const subjectDoc = await getDoc(subjectRef);
-          
-          if (subjectDoc.exists()) {
-            const currentStats = subjectDoc.data().statistics || {};
-            await updateDoc(subjectRef, {
-              statistics: {
-                ...currentStats,
-                totalConcepts: (currentStats.totalConcepts || 0) + 1,
-              },
-              updatedAt: serverTimestamp(),
-            });
-          }
+          await updateSubjectStatistics(subjectId);
         }
       }
 
@@ -945,7 +1060,7 @@ export const useNestedNotes = () => {
       toast.error(errorMessage);
       throw error;
     }
-  }, [currentUser]);
+  }, [currentUser, updateSubjectStatistics]);
 
   // ============================================
   // UPDATE CONCEPT (PRODUCTION READY)
@@ -978,15 +1093,26 @@ export const useNestedNotes = () => {
         if (updateData.content === null) {
           updateData.content = null;
         } else if (typeof updateData.content === 'object') {
-          const contentStr = JSON.stringify(updateData.content);
+          const contentObj = updateData.content;
+          const hasAnyContent =
+            (contentObj.content && contentObj.content.trim()) ||
+            (contentObj.images && contentObj.images.length > 0) ||
+            (contentObj.files && contentObj.files.length > 0) ||
+            (contentObj.links && contentObj.links.length > 0) ||
+            (contentObj.codeSnippets && contentObj.codeSnippets.length > 0);
 
-          // Size check
-          const sizeInBytes = new Blob([contentStr]).size;
-          if (sizeInBytes > 900000) {
-            throw new Error('Content too large (max 900KB)');
+          if (!hasAnyContent) {
+            updateData.content = null;
+          } else {
+            const contentStr = JSON.stringify(contentObj);
+
+            const sizeInBytes = new Blob([contentStr]).size;
+            if (sizeInBytes > 900000) {
+              throw new Error('Content too large (max 900KB)');
+            }
+
+            updateData.content = contentStr;
           }
-
-          updateData.content = contentStr;
         }
       }
 
@@ -1036,7 +1162,17 @@ export const useNestedNotes = () => {
       
       let topicId = null;
       if (conceptDoc.exists()) {
-        topicId = conceptDoc.data().topicId;
+        let currentData = conceptDoc.data();
+        topicId = currentData.topicId || (currentData.parentType === 'topic' ? currentData.parentId : null);
+
+        const visitedAncestors = new Set([conceptId]);
+        while (!topicId && currentData?.parentType === 'concept' && currentData.parentId && !visitedAncestors.has(currentData.parentId)) {
+          visitedAncestors.add(currentData.parentId);
+          const ancestorSnap = await getDoc(doc(db, 'concepts', currentData.parentId));
+          if (!ancestorSnap.exists()) break;
+          currentData = ancestorSnap.data();
+          topicId = currentData.topicId || (currentData.parentType === 'topic' ? currentData.parentId : null);
+        }
       }
 
       // Get all nested concepts
@@ -1054,27 +1190,12 @@ export const useNestedNotes = () => {
 
       await batch.commit();
 
-      // Update subject statistics
-      const totalDeleted = nestedConceptIds.length + 1;
-      
       if (topicId) {
         const topicDoc = await getDoc(doc(db, 'topics', topicId));
         if (topicDoc.exists()) {
           const subjectId = topicDoc.data().subjectId;
           if (subjectId) {
-            const subjectRef = doc(db, 'subjects', subjectId);
-            const subjectDoc = await getDoc(subjectRef);
-            
-            if (subjectDoc.exists()) {
-              const currentStats = subjectDoc.data().statistics || {};
-              await updateDoc(subjectRef, {
-                statistics: {
-                  ...currentStats,
-                  totalConcepts: Math.max(0, (currentStats.totalConcepts || 0) - totalDeleted),
-                },
-                updatedAt: serverTimestamp(),
-              });
-            }
+            await updateSubjectStatistics(subjectId);
           }
         }
       }
@@ -1092,7 +1213,7 @@ export const useNestedNotes = () => {
       toast.error(error.message || 'Failed to delete concept');
       throw error;
     }
-  }, [currentUser]);
+  }, [currentUser, getAllNestedConcepts, updateSubjectStatistics]);
 
   // ============================================
   // FETCH CONCEPTS (Real-time)
@@ -1261,92 +1382,6 @@ export const useNestedNotes = () => {
     } catch (error) {
       logError('GetConceptsByTopic', error, { topicId });
       throw error;
-    }
-  }, [currentUser]);
-
-  // ============================================
-  // GET ALL NESTED CONCEPTS (Recursive Helper)
-  // ============================================
-  const getAllNestedConcepts = useCallback(async (conceptId) => {
-    const nestedIds = [];
-
-    try {
-      const childQuery = query(
-        collection(db, 'concepts'),
-        where('parentId', '==', conceptId),
-        where('userId', '==', currentUser.uid)
-      );
-
-      const snapshot = await getDocs(childQuery);
-
-      for (const docSnap of snapshot.docs) {
-        nestedIds.push(docSnap.id);
-        const grandChildren = await getAllNestedConcepts(docSnap.id);
-        nestedIds.push(...grandChildren);
-      }
-    } catch (error) {
-      logError('GetAllNestedConcepts', error, { conceptId });
-    }
-
-    return nestedIds;
-  }, [currentUser]);
-
-  // ============================================
-  // UPDATE SUBJECT STATISTICS (Helper)
-  // ============================================
-  const updateSubjectStatistics = useCallback(async (subjectId) => {
-    try {
-      if (!currentUser || !subjectId) return;
-
-      // Count topics
-      const topicsQuery = query(
-        collection(db, 'topics'),
-        where('subjectId', '==', subjectId),
-        where('userId', '==', currentUser.uid)
-      );
-      const topicsSnapshot = await getDocs(topicsQuery);
-      const totalTopics = topicsSnapshot.size;
-
-      // Count completed topics
-      let completedTopics = 0;
-      topicsSnapshot.docs.forEach((doc) => {
-        if (doc.data().status === 'completed') {
-          completedTopics++;
-        }
-      });
-
-      // Count all concepts
-      let totalConcepts = 0;
-      for (const topicDoc of topicsSnapshot.docs) {
-        const conceptsQuery = query(
-          collection(db, 'concepts'),
-          where('topicId', '==', topicDoc.id),
-          where('userId', '==', currentUser.uid)
-        );
-        const conceptsSnapshot = await getDocs(conceptsQuery);
-        totalConcepts += conceptsSnapshot.size;
-      }
-
-      // Update subject
-      const subjectRef = doc(db, 'subjects', subjectId);
-      await updateDoc(subjectRef, {
-        statistics: {
-          totalTopics,
-          completedTopics,
-          totalConcepts,
-        },
-        updatedAt: serverTimestamp(),
-      });
-
-      logOperation('UpdateSubjectStatistics', 'success', {
-        subjectId,
-        totalTopics,
-        completedTopics,
-        totalConcepts,
-      });
-
-    } catch (error) {
-      logError('UpdateSubjectStatistics', error, { subjectId });
     }
   }, [currentUser]);
 

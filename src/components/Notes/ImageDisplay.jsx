@@ -200,6 +200,31 @@ const ImageDisplay = ({ images = [] }) => {
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
 
+  const imageCount = images?.length || 0;
+
+  useEffect(() => {
+    if (!lightboxOpen || imageCount === 0) return;
+
+    const handleKeyDown = (e) => {
+      if (e.key === 'ArrowLeft') {
+        setCurrentIndex((prev) => (prev === 0 ? imageCount - 1 : prev - 1));
+      }
+      if (e.key === 'ArrowRight') {
+        setCurrentIndex((prev) => (prev === imageCount - 1 ? 0 : prev + 1));
+      }
+      if (e.key === 'Escape') {
+        setLightboxOpen(false);
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = 'unset';
+    };
+  }, [lightboxOpen, imageCount]);
+
   if (!images || images.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-12 px-4">
@@ -237,24 +262,6 @@ const ImageDisplay = ({ images = [] }) => {
       console.error('Download failed:', error);
     }
   };
-
-  const handleKeyDown = (e) => {
-    if (!lightboxOpen) return;
-    if (e.key === 'ArrowLeft') goToPrevious();
-    if (e.key === 'ArrowRight') goToNext();
-    if (e.key === 'Escape') closeLightbox();
-  };
-
-  useEffect(() => {
-    if (lightboxOpen) {
-      document.addEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = 'hidden';
-      return () => {
-        document.removeEventListener('keydown', handleKeyDown);
-        document.body.style.overflow = 'unset';
-      };
-    }
-  }, [lightboxOpen]);
 
   return (
     <>

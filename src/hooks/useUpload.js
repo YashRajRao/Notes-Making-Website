@@ -343,7 +343,7 @@ export const useUpload = () => {
       if (successfulUploads.length === 0) {
         toast.error('All uploads failed');
       } else if (successfulUploads.length < files.length) {
-        toast.warning(`${successfulUploads.length} of ${files.length} files uploaded`);
+        toast(`${successfulUploads.length} of ${files.length} files uploaded`, { icon: '⚠️' });
       } else {
         toast.success('All files uploaded successfully!');
       }
@@ -375,7 +375,7 @@ export const useUpload = () => {
         message: 'Backend implementation required' 
       });
 
-      toast.info('Delete functionality requires backend implementation');
+      toast('Delete functionality requires backend implementation', { icon: 'ℹ️' });
       return false;
     } catch (error) {
       logError('DeleteFromCloudinary', error, { operationId, publicId });

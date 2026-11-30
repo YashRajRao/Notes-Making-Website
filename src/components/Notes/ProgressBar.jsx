@@ -35,7 +35,9 @@
 import { motion } from 'framer-motion';
 
 const ProgressBar = ({ value, max = 100, showLabel = true, label = 'Progress' }) => {
-  const percentage = Math.min(Math.round((value / max) * 100), 100);
+  const percentage = max <= 0
+    ? 0
+    : Math.max(0, Math.min(Math.round((value / max) * 100), 100));
 
   return (
     <div className="w-full">

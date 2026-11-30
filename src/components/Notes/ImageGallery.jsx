@@ -294,7 +294,7 @@
 // };
 
 // export default ImageGallery; 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useDropzone } from 'react-dropzone';
 import { FiImage, FiX, FiZoomIn, FiTrash2, FiLink } from 'react-icons/fi';
 import { useUpload } from '../../hooks/useUpload';
@@ -307,6 +307,10 @@ const ImageGallery = ({ images = [], onImagesChange }) => {
   const [selectedImage, setSelectedImage] = useState(null);
   const [showUrlInput, setShowUrlInput] = useState(false);
   const [imageUrl, setImageUrl] = useState('');
+
+  useEffect(() => {
+    setLocalImages(images);
+  }, [images]);
 
   const onDrop = async (acceptedFiles) => {
     if (acceptedFiles.length === 0) return;
@@ -329,6 +333,8 @@ const ImageGallery = ({ images = [], onImagesChange }) => {
     const uploadedImages = await Promise.all(uploadPromises);
     const validImages = uploadedImages.filter((img) => img !== null);
 
+    if (validImages.length === 0) return;
+
     const updatedImages = [...localImages, ...validImages];
     setLocalImages(updatedImages);
     onImagesChange(updatedImages);
@@ -344,13 +350,25 @@ const ImageGallery = ({ images = [], onImagesChange }) => {
   });
 
   const addImageByUrl = () => {
-    if (!imageUrl.trim()) {
+    const trimmedUrl = imageUrl.trim();
+    if (!trimmedUrl) {
+      toast.error('Please enter a valid URL');
+      return;
+    }
+
+    const normalizedUrl = /^(?:https?:\/\/|data:image\/)/i.test(trimmedUrl)
+      ? trimmedUrl
+      : `https://${trimmedUrl}`;
+
+    try {
+      new URL(normalizedUrl);
+    } catch {
       toast.error('Please enter a valid URL');
       return;
     }
 
     const newImage = {
-      url: imageUrl,
+      url: normalizedUrl,
       publicId: null,
       caption: '',
       uploadedAt: new Date().toISOString(),
@@ -374,8 +392,9 @@ const ImageGallery = ({ images = [], onImagesChange }) => {
   };
 
   const updateCaption = (index, caption) => {
-    const updatedImages = [...localImages];
-    updatedImages[index].caption = caption;
+    const updatedImages = localImages.map((item, i) =>
+      i === index ? { ...item, caption } : item
+    );
     setLocalImages(updatedImages);
     onImagesChange(updatedImages);
   };
@@ -384,27 +403,30 @@ const ImageGallery = ({ images = [], onImagesChange }) => {
     const items = e.clipboardData?.items;
     if (!items) return;
 
+    const pastedImages = [];
     for (let i = 0; i < items.length; i++) {
       if (items[i].type.indexOf('image') !== -1) {
         const blob = items[i].getAsFile();
         if (blob) {
           const result = await uploadToCloudinary(blob, 'image');
           if (result) {
-            const newImage = {
+            pastedImages.push({
               url: result.url,
               publicId: result.publicId,
               caption: '',
               uploadedAt: new Date().toISOString(),
               width: 0,
               height: 0,
-            };
-            const updatedImages = [...localImages, newImage];
-            setLocalImages(updatedImages);
-            onImagesChange(updatedImages);
-            toast.success('Image pasted!');
+            });
           }
         }
       }
+    }
+
+    if (pastedImages.length > 0) {
+      const updatedImages = [...localImages, ...pastedImages];
+      setLocalImages(updatedImages);
+      onImagesChange(updatedImages);
     }
   };
 

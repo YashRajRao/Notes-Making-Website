@@ -1069,9 +1069,9 @@ const SubjectForm = ({ subject, onSubmit, onClose, isLoading = false }) => {
         color: subject.color || '#1F2937',
         thumbnailUrl: subject.thumbnailUrl || '',
       });
-      if (subject.thumbnailUrl) {
-        setImagePreview(subject.thumbnailUrl);
-      }
+      setImagePreview(subject.thumbnailUrl || null);
+    } else {
+      setImagePreview(null);
     }
   }, [subject]);
 
@@ -1223,7 +1223,7 @@ const SubjectForm = ({ subject, onSubmit, onClose, isLoading = false }) => {
   // ============================================
   // FORM SUBMISSION
   // ============================================
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     
     console.log('🔵 [FormSubmit] Submitting form...', {
@@ -1235,27 +1235,7 @@ const SubjectForm = ({ subject, onSubmit, onClose, isLoading = false }) => {
 
     if (validateForm()) {
       if (formData.title.trim()) {
-        onSubmit(formData);
-        
-        if (!subject) {
-          // Reset form after create
-          setFormData({ 
-            title: '', 
-            description: '', 
-            icon: 'FiBook', 
-            color: '#1F2937', 
-            thumbnailUrl: '' 
-          });
-          setTouched({});
-          setErrors({});
-          setImagePreview(null);
-          setSelectedFile(null);
-          
-          if (fileInputRef.current) {
-            fileInputRef.current.value = '';
-          }
-        }
-
+        await onSubmit(formData);
         console.log('✅ [FormSubmit] Form submitted successfully');
       }
     } else {

@@ -224,7 +224,7 @@ const TopicCard = ({
   const [activeConceptId, setActiveConceptId] = useState(null);
   const [isMobile, setIsMobile] = useState(false);
   
-  const { concepts, loading: conceptsLoading } = useConcepts(topic.id, 'topic');
+  const { concepts, loading: conceptsLoading } = useConcepts(topic.id, 'topic', true);
   const { registerConcept, scrollToConcept } = useConceptNavigation(activeConceptId);
 
   useEffect(() => {
@@ -440,6 +440,9 @@ const TopicCard = ({
                             onDelete={onDeleteConcept}
                             onAddConcept={onAddNestedConcept}
                             onView={onViewConcept}
+                            registerConcept={registerConcept}
+                            activeConceptId={activeConceptId}
+                            allConcepts={concepts}
                             disabled={disabled}
                           />
                         </motion.div>
