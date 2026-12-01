@@ -1,23 +1,62 @@
-
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import FileUploader from './FileUploader';
 import ImageGallery from './ImageGallery';
 import LinkManager from './LinkManager';
 import CodeSnippetManager from './CodeSinppetManager';
-import { FiSave, FiBold, FiItalic, FiList, FiCode, FiType, FiAlertCircle } from 'react-icons/fi';
+import {
+  FiSave,
+  FiBold,
+  FiItalic,
+  FiUnderline,
+  FiList,
+  FiCode,
+  FiAlertCircle,
+  FiMaximize2,
+  FiMinimize2,
+  FiZap,
+  FiRotateCcw,
+} from 'react-icons/fi';
 import toast from 'react-hot-toast';
 import { motion } from 'framer-motion';
+import {
+  convertNoteToEditorHtml,
+  extractPlainTextFromNote,
+  sanitizeNoteHtml,
+} from '../../utils/fileUtils';
 
-const SimpleNoteEditor = ({ 
-  initialContent = '', 
+const EDITOR_SURFACE_CLASSES = [
+  'w-full min-h-[280px] p-3.5 sm:p-4 bg-white border-2 border-gray-300 rounded-xl',
+  'focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 transition-all outline-none',
+  'text-sm sm:text-[15px] text-slate-700 leading-[1.58] break-words overflow-y-auto',
+  'empty:before:content-[attr(data-placeholder)] empty:before:text-gray-400 empty:before:pointer-events-none',
+  '[&_h1]:text-lg sm:[&_h1]:text-xl [&_h1]:font-extrabold [&_h1]:text-slate-900 [&_h1]:mt-2.5 [&_h1:first-child]:mt-0 [&_h1]:mb-1 [&_h1]:pb-1 [&_h1]:border-b [&_h1]:border-indigo-200 [&_h1]:leading-snug',
+  '[&_h2]:text-base sm:[&_h2]:text-[17px] [&_h2]:font-bold [&_h2]:text-slate-800 [&_h2]:mt-2 [&_h2:first-child]:mt-0 [&_h2]:mb-1 [&_h2]:pl-2.5 [&_h2]:border-l-[3px] [&_h2]:border-indigo-600 [&_h2]:leading-snug',
+  '[&_h3]:text-sm sm:[&_h3]:text-[15px] [&_h3]:font-bold [&_h3]:text-indigo-950 [&_h3]:mt-1.5 [&_h3:first-child]:mt-0 [&_h3]:mb-0.5 [&_h3]:leading-snug',
+  '[&_p]:text-sm sm:[&_p]:text-[15px] [&_p]:text-slate-700 [&_p]:my-1 [&_p]:leading-[1.58]',
+  '[&_ul]:list-disc [&_ul]:pl-5 [&_ul]:my-1 [&_ul]:space-y-0.5 [&_ul]:text-sm sm:[&_ul]:text-[15px] [&_ul]:text-slate-700',
+  '[&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:my-1 [&_ol]:space-y-0.5 [&_ol]:text-sm sm:[&_ol]:text-[15px] [&_ol]:text-slate-700',
+  '[&_li]:leading-[1.52]',
+  '[&_blockquote]:my-1.5 [&_blockquote]:pl-3 [&_blockquote]:pr-2.5 [&_blockquote]:py-1.5 [&_blockquote]:bg-amber-50 [&_blockquote]:border-l-[3px] [&_blockquote]:border-amber-500 [&_blockquote]:rounded-r-lg [&_blockquote]:text-sm [&_blockquote]:text-slate-800',
+  '[&_pre]:my-1.5 [&_pre]:p-2.5 [&_pre]:bg-slate-900 [&_pre]:text-slate-100 [&_pre]:rounded-lg [&_pre]:font-mono [&_pre]:text-xs sm:[&_pre]:text-[13px] [&_pre]:leading-relaxed [&_pre]:overflow-x-auto',
+  '[&_mark]:bg-yellow-200/90 [&_mark]:text-slate-900 [&_mark]:px-1 [&_mark]:rounded-sm',
+  '[&_code]:px-1.5 [&_code]:py-0.5 [&_code]:bg-slate-100 [&_code]:text-indigo-900 [&_code]:rounded [&_code]:font-mono [&_code]:text-[0.88em]',
+  '[&_pre_code]:bg-transparent [&_pre_code]:text-slate-100 [&_pre_code]:p-0',
+  '[&_hr]:my-2 [&_hr]:border-gray-200',
+].join(' ');
+
+const SimpleNoteEditor = ({
+  initialContent = '',
   initialImages = [],
   initialFiles = [],
   initialLinks = [],
   initialCodeSnippets = [],
-  onSave, 
-  onCancel 
+  onSave,
+  onCancel,
 }) => {
-  const [content, setContent] = useState(initialContent);
+  const [content, setContent] = useState(() => convertNoteToEditorHtml(initialContent));
+  const [plainDraft, setPlainDraft] = useState(() => extractPlainTextFromNote(initialContent));
+  const [editorMode, setEditorMode] = useState('visual');
+  const [isExpanded, setIsExpanded] = useState(false);
   const [files, setFiles] = useState(initialFiles);
   const [images, setImages] = useState(initialImages);
   const [links, setLinks] = useState(initialLinks);
@@ -26,25 +65,26 @@ const SimpleNoteEditor = ({
   const [saving, setSaving] = useState(false);
   const [hasChanges, setHasChanges] = useState(false);
 
+  const editorRef = useRef(null);
+  const hydratedHtmlRef = useRef('');
+
   const logOperation = (operation, data) => {
     if (import.meta.env.DEV) {
       console.log(`[SimpleNoteEditor] ${operation}:`, {
         timestamp: new Date().toISOString(),
-        ...data
+        ...data,
       });
     }
   };
 
   useEffect(() => {
-    logOperation('Initialized', {
-      hasContent: !!initialContent,
-      imagesCount: initialImages.length,
-      filesCount: initialFiles.length,
-      linksCount: initialLinks.length,
-      codeSnippetsCount: initialCodeSnippets.length
-    });
-
-    if (initialContent) setContent(initialContent);
+    const normalizedHtml = convertNoteToEditorHtml(initialContent);
+    setContent(normalizedHtml);
+    setPlainDraft(extractPlainTextFromNote(initialContent));
+    hydratedHtmlRef.current = normalizedHtml;
+    if (editorRef.current && editorRef.current.innerHTML !== normalizedHtml) {
+      editorRef.current.innerHTML = normalizedHtml;
+    }
     if (initialImages.length > 0) setImages(initialImages);
     if (initialFiles.length > 0) setFiles(initialFiles);
     if (initialLinks.length > 0) setLinks(initialLinks);
@@ -52,19 +92,204 @@ const SimpleNoteEditor = ({
   }, [initialContent, initialImages, initialFiles, initialLinks, initialCodeSnippets]);
 
   useEffect(() => {
-    const hasContentChanges = content !== initialContent;
+    if (activeTab === 'editor' && editorMode === 'visual' && editorRef.current) {
+      try {
+        document.execCommand('defaultParagraphSeparator', false, 'p');
+      } catch {
+        // Ignore unsupported browser command
+      }
+      if (editorRef.current.innerHTML !== hydratedHtmlRef.current) {
+        editorRef.current.innerHTML = content || '';
+        hydratedHtmlRef.current = content || '';
+      }
+    }
+  }, [activeTab, editorMode, content]);
+
+  const plainText = editorMode === 'visual' ? extractPlainTextFromNote(content) : plainDraft.trim();
+  const wordCount = plainText ? plainText.split(/\s+/).filter(Boolean).length : 0;
+  const charCount = plainText.length;
+
+  useEffect(() => {
+    const baselineHtml = convertNoteToEditorHtml(initialContent);
+    const currentNormalized =
+      editorMode === 'visual'
+        ? sanitizeNoteHtml(content)
+        : convertNoteToEditorHtml(plainDraft);
+    const hasContentChanges = currentNormalized !== baselineHtml;
     const hasImagesChanges = JSON.stringify(images) !== JSON.stringify(initialImages);
     const hasFilesChanges = JSON.stringify(files) !== JSON.stringify(initialFiles);
     const hasLinksChanges = JSON.stringify(links) !== JSON.stringify(initialLinks);
     const hasCodeSnippetsChanges = JSON.stringify(codeSnippets) !== JSON.stringify(initialCodeSnippets);
 
-    const changed = hasContentChanges || hasImagesChanges || hasFilesChanges || hasLinksChanges || hasCodeSnippetsChanges;
-    setHasChanges(changed);
-  }, [content, images, files, links, codeSnippets, initialContent, initialImages, initialFiles, initialLinks, initialCodeSnippets]);
+    setHasChanges(
+      hasContentChanges ||
+        hasImagesChanges ||
+        hasFilesChanges ||
+        hasLinksChanges ||
+        hasCodeSnippetsChanges
+    );
+  }, [
+    content,
+    plainDraft,
+    editorMode,
+    images,
+    files,
+    links,
+    codeSnippets,
+    initialContent,
+    initialImages,
+    initialFiles,
+    initialLinks,
+    initialCodeSnippets,
+  ]);
+
+  const syncFromVisualDom = useCallback(() => {
+    if (!editorRef.current) return;
+    const rawDomHtml = editorRef.current.innerHTML;
+    hydratedHtmlRef.current = rawDomHtml;
+    setContent(rawDomHtml);
+  }, []);
+
+  const replaceVisualHtml = useCallback((nextHtml) => {
+    const clean = sanitizeNoteHtml(nextHtml);
+    hydratedHtmlRef.current = clean;
+    setContent(clean);
+    if (editorRef.current) {
+      editorRef.current.innerHTML = clean;
+    }
+  }, []);
+
+  const focusEditor = () => {
+    if (editorRef.current) {
+      editorRef.current.focus();
+    }
+  };
+
+  const applyBlockTag = (tag) => {
+    focusEditor();
+    try {
+      document.execCommand('formatBlock', false, tag);
+    } catch {
+      document.execCommand('formatBlock', false, `<${tag.toLowerCase()}>`);
+    }
+    syncFromVisualDom();
+  };
+
+  const applyInlineCommand = (cmd) => {
+    focusEditor();
+    document.execCommand(cmd, false, null);
+    syncFromVisualDom();
+  };
+
+  const toggleInlineWrapper = (tagName) => {
+    focusEditor();
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0 || !editorRef.current) return;
+    const range = sel.getRangeAt(0);
+    if (!editorRef.current.contains(range.commonAncestorContainer)) return;
+
+    let parentEl =
+      range.commonAncestorContainer.nodeType === 1
+        ? range.commonAncestorContainer
+        : range.commonAncestorContainer.parentElement;
+
+    while (parentEl && parentEl !== editorRef.current) {
+      if (parentEl.tagName && parentEl.tagName.toLowerCase() === tagName) {
+        const textNode = document.createTextNode(parentEl.textContent || '');
+        parentEl.replaceWith(textNode);
+        const nextRange = document.createRange();
+        nextRange.selectNodeContents(textNode);
+        sel.removeAllRanges();
+        sel.addRange(nextRange);
+        syncFromVisualDom();
+        return;
+      }
+      parentEl = parentEl.parentElement;
+    }
+
+    if (range.collapsed) return;
+    const selectedText = range.toString();
+    if (!selectedText) return;
+
+    const wrapper = document.createElement(tagName);
+    wrapper.textContent = selectedText;
+    range.deleteContents();
+    range.insertNode(wrapper);
+    const nextRange = document.createRange();
+    nextRange.selectNodeContents(wrapper);
+    sel.removeAllRanges();
+    sel.addRange(nextRange);
+    syncFromVisualDom();
+  };
+
+  const handleClearFormatting = () => {
+    focusEditor();
+    document.execCommand('removeFormat', false, null);
+    applyBlockTag('P');
+  };
+
+  const handleAutoStructure = () => {
+    if (editorMode === 'plain') {
+      const structured = convertNoteToEditorHtml(plainDraft, { smartHeadings: true });
+      setEditorMode('visual');
+      setContent(structured);
+      hydratedHtmlRef.current = structured;
+      toast.success('Structured into clear headings & paragraphs!');
+      return;
+    }
+
+    const currentText = extractPlainTextFromNote(editorRef.current?.innerHTML || content);
+    if (!currentText) {
+      toast.error('Write or paste some notes first');
+      return;
+    }
+    const structured = convertNoteToEditorHtml(currentText, { smartHeadings: true });
+    replaceVisualHtml(structured);
+    toast.success('Structured into clear headings & paragraphs!');
+  };
+
+  const handleToggleMode = () => {
+    if (editorMode === 'visual') {
+      const extracted = extractPlainTextFromNote(editorRef.current?.innerHTML || content);
+      setPlainDraft(extracted);
+      setEditorMode('plain');
+    } else {
+      const converted = convertNoteToEditorHtml(plainDraft, { smartHeadings: false });
+      setContent(converted);
+      hydratedHtmlRef.current = converted;
+      setEditorMode('visual');
+    }
+  };
+
+  const handleVisualPaste = (e) => {
+    e.preventDefault();
+    const htmlData = e.clipboardData?.getData('text/html') || '';
+    const textData = e.clipboardData?.getData('text/plain') || '';
+
+    let cleanInsert = '';
+    if (htmlData && /<(?:h[1-6]|p|ul|ol|li|blockquote|pre|strong|b|em|i|u|mark|code)\b/i.test(htmlData)) {
+      cleanInsert = sanitizeNoteHtml(htmlData);
+    } else if (textData) {
+      cleanInsert = convertNoteToEditorHtml(textData, { smartHeadings: true });
+    }
+
+    if (cleanInsert) {
+      document.execCommand('insertHTML', false, cleanInsert);
+      syncFromVisualDom();
+    }
+  };
+
+  const handleVisualKeyDown = (e) => {
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      document.execCommand('insertText', false, '  ');
+      syncFromVisualDom();
+    }
+  };
 
   const hasAnyContent = () => {
     return (
-      (content && content.trim().length > 0) ||
+      plainText.length > 0 ||
       (images && images.length > 0) ||
       (files && files.length > 0) ||
       (links && links.length > 0) ||
@@ -79,7 +304,7 @@ const SimpleNoteEditor = ({
     }
 
     if (images && images.length > 0) {
-      const invalidImages = images.filter(img => !img.url || !img.url.trim());
+      const invalidImages = images.filter((img) => !img.url || !img.url.trim());
       if (invalidImages.length > 0) {
         toast.error('Some images have invalid URLs');
         logOperation('Validation Failed', { reason: 'Invalid image URLs', count: invalidImages.length });
@@ -88,7 +313,7 @@ const SimpleNoteEditor = ({
     }
 
     if (files && files.length > 0) {
-      const invalidFiles = files.filter(file => !file.url || !file.name);
+      const invalidFiles = files.filter((file) => !file.url || !file.name);
       if (invalidFiles.length > 0) {
         toast.error('Some files are invalid');
         logOperation('Validation Failed', { reason: 'Invalid files', count: invalidFiles.length });
@@ -97,7 +322,7 @@ const SimpleNoteEditor = ({
     }
 
     if (links && links.length > 0) {
-      const invalidLinks = links.filter(link => !link.url || !link.url.trim());
+      const invalidLinks = links.filter((link) => !link.url || !link.url.trim());
       if (invalidLinks.length > 0) {
         toast.error('Some links have invalid URLs');
         logOperation('Validation Failed', { reason: 'Invalid links', count: invalidLinks.length });
@@ -106,7 +331,7 @@ const SimpleNoteEditor = ({
     }
 
     if (codeSnippets && codeSnippets.length > 0) {
-      const invalidSnippets = codeSnippets.filter(snippet => !snippet.title || !snippet.code);
+      const invalidSnippets = codeSnippets.filter((snippet) => !snippet.title || !snippet.code);
       if (invalidSnippets.length > 0) {
         toast.error('Some code snippets are incomplete');
         logOperation('Validation Failed', { reason: 'Invalid code snippets', count: invalidSnippets.length });
@@ -119,23 +344,28 @@ const SimpleNoteEditor = ({
 
   const handleSave = async () => {
     if (saving) return;
-
-    if (!validateData()) {
-      return;
-    }
+    if (!validateData()) return;
 
     setSaving(true);
 
     try {
+      const rawHtmlToSave =
+        editorMode === 'visual'
+          ? sanitizeNoteHtml(editorRef.current?.innerHTML || content)
+          : convertNoteToEditorHtml(plainDraft, { smartHeadings: false });
+
+      const finalPlain = extractPlainTextFromNote(rawHtmlToSave);
+      const savedContentString = finalPlain ? rawHtmlToSave : '';
+
       const noteData = {
-        content: content.trim() || '',
+        content: savedContentString,
         images: images || [],
         files: files || [],
         links: links || [],
         codeSnippets: codeSnippets || [],
         metadata: {
-          wordCount: content.split(/\s+/).filter(Boolean).length,
-          characterCount: content.length,
+          wordCount: finalPlain ? finalPlain.split(/\s+/).filter(Boolean).length : 0,
+          characterCount: finalPlain.length,
           imagesCount: images.length,
           filesCount: files.length,
           linksCount: links.length,
@@ -147,20 +377,10 @@ const SimpleNoteEditor = ({
       const sizeInBytes = new Blob([JSON.stringify(noteData)]).size;
       const sizeKB = Math.round(sizeInBytes / 1024);
 
-      if (import.meta.env.DEV) {
-        console.log('💾 SAVING NOTE DATA:', {
-          hasText: !!noteData.content,
-          textLength: noteData.content.length,
-          images: noteData.images.length,
-          files: noteData.files.length,
-          links: noteData.links.length,
-          codeSnippets: noteData.codeSnippets.length,
-          sizeKB: sizeKB,
-        });
-      }
-
       if (sizeInBytes > 900000) {
-        throw new Error(`Content too large (${sizeKB}KB). Maximum is 900KB. Please reduce images, files, or code snippets.`);
+        throw new Error(
+          `Content too large (${sizeKB}KB). Maximum is 900KB. Please reduce images, files, or code snippets.`
+        );
       }
 
       await onSave(noteData);
@@ -172,7 +392,6 @@ const SimpleNoteEditor = ({
         codeSnippetsCount: codeSnippets.length,
         sizeKB,
       });
-
     } catch (error) {
       console.error('[SimpleNoteEditor] Save error:', error);
       logOperation('Save Error', { error: error.message });
@@ -185,137 +404,111 @@ const SimpleNoteEditor = ({
   const handleCancel = () => {
     if (hasChanges) {
       if (window.confirm('You have unsaved changes. Are you sure you want to cancel?')) {
-        logOperation('Cancelled', { hadChanges: true });
         onCancel();
       }
     } else {
-      logOperation('Cancelled', { hadChanges: false });
       onCancel();
     }
   };
 
-  const insertText = (before, after = '') => {
-    const textarea = document.getElementById('note-textarea');
-    if (!textarea) return;
-
-    const start = textarea.selectionStart;
-    const end = textarea.selectionEnd;
-    const selectedText = content.substring(start, end);
-    const newText = content.substring(0, start) + before + selectedText + after + content.substring(end);
-    setContent(newText);
-    
-    setTimeout(() => {
-      textarea.focus();
-      textarea.setSelectionRange(
-        start + before.length, 
-        start + before.length + selectedText.length
-      );
-    }, 0);
-  };
-
-  const formatText = (type) => {
-    switch (type) {
-      case 'bold':
-        insertText('**', '**');
-        break;
-      case 'italic':
-        insertText('*', '*');
-        break;
-      case 'heading':
-        insertText('# ');
-        break;
-      case 'list':
-        insertText('• ');
-        break;
-      case 'code':
-        insertText('`', '`');
-        break;
-      default:
-        break;
-    }
-  };
-
   const tabs = [
-    { 
-      id: 'editor', 
-      label: '📝 Editor', 
-      count: content.trim().length > 0 ? 1 : 0,
-      showCount: false 
+    {
+      id: 'editor',
+      label: '📝 Editor',
+      count: plainText.length > 0 ? 1 : 0,
+      showCount: false,
     },
-    { 
-      id: 'images', 
-      label: '🖼️ Images', 
+    {
+      id: 'images',
+      label: '🖼️ Images',
       count: images.length,
-      showCount: true 
+      showCount: true,
     },
-    { 
-      id: 'files', 
-      label: '📁 Files', 
+    {
+      id: 'files',
+      label: '📁 Files',
       count: files.length,
-      showCount: true 
+      showCount: true,
     },
-    { 
-      id: 'links', 
-      label: '🔗 Links', 
+    {
+      id: 'links',
+      label: '🔗 Links',
       count: links.length,
-      showCount: true 
+      showCount: true,
     },
-    { 
-      id: 'code', 
-      label: '💻 Code', 
+    {
+      id: 'code',
+      label: '💻 Code',
       count: codeSnippets.length,
-      showCount: true 
+      showCount: true,
     },
   ];
 
-  const totalItems = images.length + files.length + links.length + codeSnippets.length + (content.trim() ? 1 : 0);
+  const totalItems =
+    images.length + files.length + links.length + codeSnippets.length + (plainText ? 1 : 0);
+
+  const preventFocusLoss = (e) => e.preventDefault();
 
   return (
-    <div className="bg-white rounded-2xl shadow-xl overflow-hidden border-2 border-gray-200">
-      {/* Header Info */}
-      <div className="px-4 sm:px-6 py-3 bg-gradient-to-r from-gray-50 to-gray-100 border-b-2 border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+    <div
+      className={
+        isExpanded
+          ? 'fixed inset-2 sm:inset-4 z-[60] bg-white rounded-2xl shadow-2xl flex flex-col overflow-hidden border-2 border-gray-300'
+          : 'bg-white rounded-2xl shadow-xl overflow-hidden border-2 border-gray-200'
+      }
+    >
+      <div className="px-4 py-2.5 bg-gradient-to-r from-gray-50 to-gray-100 border-b border-gray-200 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <h3 className="font-bold text-gray-900 text-sm sm:text-base">Content Editor</h3>
           {hasChanges && (
             <motion.span
               initial={{ scale: 0.8, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
-              className="px-2 py-1 bg-gray-900 text-white rounded-full text-xs font-medium flex items-center gap-1"
+              className="px-2 py-0.5 bg-gray-900 text-white rounded-full text-xs font-medium flex items-center gap-1"
             >
               <FiAlertCircle size={12} />
               <span className="hidden xs:inline">Unsaved</span>
             </motion.span>
           )}
         </div>
-        <div className="text-xs sm:text-sm text-gray-600">
-          {totalItems > 0 ? (
-            <span className="px-3 py-1 bg-gray-900 text-white rounded-full font-semibold">
-              {totalItems} item{totalItems !== 1 ? 's' : ''}
-            </span>
-          ) : (
-            <span className="text-gray-500">No content</span>
-          )}
+        <div className="flex items-center gap-2">
+          <div className="text-xs text-gray-600">
+            {totalItems > 0 ? (
+              <span className="px-2.5 py-0.5 bg-gray-900 text-white rounded-full font-semibold">
+                {totalItems} item{totalItems !== 1 ? 's' : ''}
+              </span>
+            ) : (
+              <span className="text-gray-500">Empty</span>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsExpanded((prev) => !prev)}
+            className="p-1.5 text-gray-600 hover:text-gray-900 hover:bg-gray-200 rounded-lg transition-colors"
+            title={isExpanded ? 'Exit Fullscreen' : 'Expand Editor'}
+          >
+            {isExpanded ? <FiMinimize2 size={15} /> : <FiMaximize2 size={15} />}
+          </button>
         </div>
       </div>
 
-      {/* Tabs */}
-      <div className="flex border-b-2 border-gray-200 bg-gray-50 overflow-x-auto scrollbar-hide">
+      <div className="flex border-b border-gray-200 bg-gray-50 overflow-x-auto scrollbar-hide">
         {tabs.map((tab) => (
-          <button 
-            type="button" 
+          <button
+            type="button"
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
             disabled={saving}
-            className={`flex-shrink-0 px-3 sm:px-4 py-3 font-semibold transition-all disabled:opacity-50 disabled:cursor-not-allowed text-sm sm:text-base ${
+            className={`flex-shrink-0 px-3 sm:px-4 py-2.5 font-semibold transition-all disabled:opacity-50 text-xs sm:text-sm ${
               activeTab === tab.id
                 ? 'bg-white text-gray-900 border-b-2 border-gray-900'
                 : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
             }`}
           >
-            <span className="flex items-center justify-center gap-2 whitespace-nowrap">
+            <span className="flex items-center justify-center gap-1.5 whitespace-nowrap">
               {tab.label}
               {tab.showCount && tab.count > 0 && (
-                <span className="px-2 py-0.5 bg-gray-900 text-white rounded-full text-xs font-bold">
+                <span className="px-1.5 py-0.5 bg-gray-900 text-white rounded-full text-[11px] font-bold">
                   {tab.count}
                 </span>
               )}
@@ -324,100 +517,239 @@ const SimpleNoteEditor = ({
         ))}
       </div>
 
-      {/* Content */}
-      <div className="p-4 sm:p-6 min-h-[400px] max-h-[600px] overflow-y-auto">
+      <div
+        className={`p-3 sm:p-4 overflow-y-auto ${
+          isExpanded ? 'flex-1' : 'min-h-[360px] max-h-[560px]'
+        }`}
+      >
         {activeTab === 'editor' && (
-          <div className="space-y-4">
-            {/* Toolbar */}
-            <div className="flex gap-1.5 sm:gap-2 p-3 bg-gray-100 rounded-xl border-2 border-gray-200 flex-wrap">
-              <button
-                type="button" 
-                onClick={() => formatText('heading')}
-                disabled={saving}
-                className="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 hover:bg-gray-200 rounded-lg transition-all text-xs sm:text-sm font-semibold disabled:opacity-50 active:scale-95"
-                title="Heading"
-              >
-                <FiType size={16} /> <span className="hidden xs:inline">H1</span>
-              </button>
-              <button
-                type="button" 
-                onClick={() => formatText('bold')}
-                disabled={saving}
-                className="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 hover:bg-gray-200 rounded-lg transition-all text-xs sm:text-sm font-semibold disabled:opacity-50 active:scale-95"
-                title="Bold"
-              >
-                <FiBold size={16} /> <span className="hidden xs:inline">Bold</span>
-              </button>
-              <button
-                type="button" 
-                onClick={() => formatText('italic')}
-                disabled={saving}
-                className="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 hover:bg-gray-200 rounded-lg transition-all text-xs sm:text-sm font-semibold disabled:opacity-50 active:scale-95"
-                title="Italic"
-              >
-                <FiItalic size={16} /> <span className="hidden xs:inline">Italic</span>
-              </button>
-              <button
-                type="button" 
-                onClick={() => formatText('list')}
-                disabled={saving}
-                className="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 hover:bg-gray-200 rounded-lg transition-all text-xs sm:text-sm font-semibold disabled:opacity-50 active:scale-95"
-                title="List"
-              >
-                <FiList size={16} /> <span className="hidden xs:inline">List</span>
-              </button>
-              <button
-                type="button" 
-                onClick={() => formatText('code')}
-                disabled={saving}
-                className="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 hover:bg-gray-200 rounded-lg transition-all text-xs sm:text-sm font-semibold disabled:opacity-50 active:scale-95"
-                title="Code"
-              >
-                <FiCode size={16} /> <span className="hidden xs:inline">Code</span>
-              </button>
-            </div>
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-1.5 p-2 bg-slate-50 rounded-xl border border-gray-200 flex-wrap">
+              {editorMode === 'visual' ? (
+                <div className="flex items-center gap-1 flex-wrap">
+                  <button
+                    type="button"
+                    onMouseDown={preventFocusLoss}
+                    onClick={() => applyBlockTag('H1')}
+                    disabled={saving}
+                    className="px-2 py-1 bg-white hover:bg-indigo-50 hover:text-indigo-700 border border-gray-200 rounded-lg text-xs font-extrabold text-slate-900 transition-colors"
+                    title="Main Heading (H1)"
+                  >
+                    H1
+                  </button>
+                  <button
+                    type="button"
+                    onMouseDown={preventFocusLoss}
+                    onClick={() => applyBlockTag('H2')}
+                    disabled={saving}
+                    className="px-2 py-1 bg-white hover:bg-indigo-50 hover:text-indigo-700 border border-gray-200 rounded-lg text-xs font-bold text-slate-800 transition-colors"
+                    title="Sub-Heading (H2)"
+                  >
+                    H2
+                  </button>
+                  <button
+                    type="button"
+                    onMouseDown={preventFocusLoss}
+                    onClick={() => applyBlockTag('H3')}
+                    disabled={saving}
+                    className="px-2 py-1 bg-white hover:bg-indigo-50 hover:text-indigo-700 border border-gray-200 rounded-lg text-xs font-semibold text-slate-700 transition-colors"
+                    title="Topic Heading (H3)"
+                  >
+                    H3
+                  </button>
+                  <button
+                    type="button"
+                    onMouseDown={preventFocusLoss}
+                    onClick={() => applyBlockTag('P')}
+                    disabled={saving}
+                    className="px-2 py-1 bg-white hover:bg-indigo-50 hover:text-indigo-700 border border-gray-200 rounded-lg text-xs font-medium text-slate-700 transition-colors"
+                    title="Normal Paragraph"
+                  >
+                    Paragraph
+                  </button>
 
-            {/* Editor */}
-            <textarea
-              id="note-textarea"
-              value={content}
-              onChange={(e) => setContent(e.target.value)}
-              disabled={saving}
-              className="w-full h-96 p-4 border-2 border-gray-300 rounded-xl focus:border-gray-900 focus:ring-4 focus:ring-gray-100 transition-all outline-none resize-none disabled:opacity-50 disabled:cursor-not-allowed text-sm sm:text-base"
-              placeholder="Start writing your notes here...
+                  <span className="h-4 w-px bg-gray-300 mx-0.5 hidden sm:inline-block" />
 
-💡 Tips:
-• Use **bold** for bold text
-• Use *italic* for italic text  
-• Use # for headings
-• Use • for bullet points
-• Use `code` for inline code
+                  <button
+                    type="button"
+                    onMouseDown={preventFocusLoss}
+                    onClick={() => applyInlineCommand('bold')}
+                    disabled={saving}
+                    className="p-1.5 bg-white hover:bg-gray-100 border border-gray-200 rounded-lg text-slate-800 transition-colors"
+                    title="Bold"
+                  >
+                    <FiBold size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    onMouseDown={preventFocusLoss}
+                    onClick={() => applyInlineCommand('italic')}
+                    disabled={saving}
+                    className="p-1.5 bg-white hover:bg-gray-100 border border-gray-200 rounded-lg text-slate-800 transition-colors"
+                    title="Italic"
+                  >
+                    <FiItalic size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    onMouseDown={preventFocusLoss}
+                    onClick={() => applyInlineCommand('underline')}
+                    disabled={saving}
+                    className="p-1.5 bg-white hover:bg-gray-100 border border-gray-200 rounded-lg text-slate-800 transition-colors"
+                    title="Underline"
+                  >
+                    <FiUnderline size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    onMouseDown={preventFocusLoss}
+                    onClick={() => toggleInlineWrapper('mark')}
+                    disabled={saving}
+                    className="px-2 py-1 bg-yellow-100 hover:bg-yellow-200 border border-yellow-300 rounded-lg text-xs font-semibold text-amber-950 transition-colors"
+                    title="Highlight selected text"
+                  >
+                    Highlight
+                  </button>
+                  <button
+                    type="button"
+                    onMouseDown={preventFocusLoss}
+                    onClick={() => toggleInlineWrapper('code')}
+                    disabled={saving}
+                    className="p-1.5 bg-white hover:bg-gray-100 border border-gray-200 rounded-lg text-slate-800 transition-colors"
+                    title="Inline Code"
+                  >
+                    <FiCode size={14} />
+                  </button>
 
-📌 Note: You can also add images, files, links, and code snippets using the tabs above!"
-            />
+                  <span className="h-4 w-px bg-gray-300 mx-0.5 hidden sm:inline-block" />
 
-            {/* Stats */}
-            <div className="flex flex-col xs:flex-row xs:items-center justify-between gap-3 pt-4 border-t-2 border-gray-200">
-              <div className="flex gap-2 sm:gap-4 flex-wrap">
-                <span className="px-2.5 py-1 bg-gray-100 rounded-lg text-xs sm:text-sm font-semibold text-gray-700">
-                  📝 {content.split(/\s+/).filter(Boolean).length} words
-                </span>
-                <span className="px-2.5 py-1 bg-gray-100 rounded-lg text-xs sm:text-sm font-semibold text-gray-700">
-                  🔤 {content.length} chars
-                </span>
-              </div>
-              {content.length > 0 && (
-                <span className="text-xs font-semibold text-gray-900">
-                  ✓ Ready
+                  <button
+                    type="button"
+                    onMouseDown={preventFocusLoss}
+                    onClick={() => applyInlineCommand('insertUnorderedList')}
+                    disabled={saving}
+                    className="px-2 py-1 bg-white hover:bg-gray-100 border border-gray-200 rounded-lg text-xs font-medium text-slate-800 flex items-center gap-1 transition-colors"
+                    title="Bullet List"
+                  >
+                    <FiList size={13} />
+                    <span className="hidden xs:inline">Bullets</span>
+                  </button>
+                  <button
+                    type="button"
+                    onMouseDown={preventFocusLoss}
+                    onClick={() => applyInlineCommand('insertOrderedList')}
+                    disabled={saving}
+                    className="px-2 py-1 bg-white hover:bg-gray-100 border border-gray-200 rounded-lg text-xs font-medium text-slate-800 transition-colors"
+                    title="Numbered List"
+                  >
+                    1. List
+                  </button>
+                  <button
+                    type="button"
+                    onMouseDown={preventFocusLoss}
+                    onClick={() => applyBlockTag('BLOCKQUOTE')}
+                    disabled={saving}
+                    className="px-2 py-1 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-lg text-xs font-semibold text-amber-900 transition-colors"
+                    title="Important Note Callout"
+                  >
+                    Note Box
+                  </button>
+                  <button
+                    type="button"
+                    onMouseDown={preventFocusLoss}
+                    onClick={() => applyBlockTag('PRE')}
+                    disabled={saving}
+                    className="px-2 py-1 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-xs font-mono transition-colors"
+                    title="Code Block"
+                  >
+                    {'{ }'}
+                  </button>
+                  <button
+                    type="button"
+                    onMouseDown={preventFocusLoss}
+                    onClick={handleClearFormatting}
+                    disabled={saving}
+                    className="p-1.5 bg-white hover:bg-gray-100 border border-gray-200 rounded-lg text-gray-600 hover:text-gray-900 transition-colors"
+                    title="Reset selection to normal paragraph"
+                  >
+                    <FiRotateCcw size={13} />
+                  </button>
+                </div>
+              ) : (
+                <span className="text-xs font-semibold text-slate-600 px-1">
+                  Plain Text Mode (use # for headings, - for bullets, or click Auto-Format)
                 </span>
               )}
+
+              <div className="flex items-center gap-1.5 ml-auto">
+                <button
+                  type="button"
+                  onMouseDown={preventFocusLoss}
+                  onClick={handleAutoStructure}
+                  disabled={saving}
+                  className="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors"
+                  title="Automatically detect headings, lists, and paragraphs"
+                >
+                  <FiZap size={12} />
+                  <span>Auto-Format</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleToggleMode}
+                  disabled={saving}
+                  className="px-2.5 py-1 bg-white hover:bg-gray-100 border border-gray-300 rounded-lg text-xs font-semibold text-slate-700 transition-colors"
+                >
+                  {editorMode === 'visual' ? 'Plain Text' : 'Visual View'}
+                </button>
+              </div>
+            </div>
+
+            {editorMode === 'visual' ? (
+              <div
+                ref={editorRef}
+                contentEditable={!saving}
+                suppressContentEditableWarning
+                onInput={syncFromVisualDom}
+                onBlur={syncFromVisualDom}
+                onPaste={handleVisualPaste}
+                onKeyDown={handleVisualKeyDown}
+                data-placeholder="Write or paste your study notes here... Select any line and click H1, H2, H3, Paragraph, Bullets, or Auto-Format — how it looks here is exactly how it appears in View & PDF."
+                className={`${EDITOR_SURFACE_CLASSES} ${
+                  isExpanded ? 'min-h-[calc(100vh-270px)]' : 'max-h-[380px]'
+                }`}
+              />
+            ) : (
+              <textarea
+                id="note-textarea"
+                value={plainDraft}
+                onChange={(e) => setPlainDraft(e.target.value)}
+                disabled={saving}
+                className={`w-full p-3.5 sm:p-4 border-2 border-gray-300 rounded-xl focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 transition-all outline-none text-sm sm:text-[15px] text-slate-700 leading-[1.58] resize-y ${
+                  isExpanded ? 'min-h-[calc(100vh-270px)]' : 'min-h-[280px] max-h-[380px]'
+                }`}
+                placeholder="Write or paste plain text here... Click 'Visual View' or 'Auto-Format' anytime to preview structured headings & paragraphs."
+              />
+            )}
+
+            <div className="flex items-center justify-between gap-2 pt-1.5 text-xs text-gray-600">
+              <div className="flex gap-2 flex-wrap">
+                <span className="px-2 py-0.5 bg-gray-100 rounded-md font-semibold text-gray-700">
+                  {wordCount} words
+                </span>
+                <span className="px-2 py-0.5 bg-gray-100 rounded-md font-semibold text-gray-700">
+                  {charCount} chars
+                </span>
+              </div>
+              <span className="text-[11px] text-gray-500">
+                Live WYSIWYG — matches View & PDF
+              </span>
             </div>
           </div>
         )}
 
         {activeTab === 'images' && (
           <div>
-            <div className="mb-4">
+            <div className="mb-3">
               <h4 className="font-bold text-gray-900 flex items-center gap-2 text-sm sm:text-base">
                 🖼️ Image Gallery
                 {images.length > 0 && (
@@ -426,7 +758,7 @@ const SimpleNoteEditor = ({
                   </span>
                 )}
               </h4>
-              <p className="text-xs sm:text-sm text-gray-600 mt-1">
+              <p className="text-xs sm:text-sm text-gray-600 mt-0.5">
                 Upload images to include in your concept notes
               </p>
             </div>
@@ -436,7 +768,7 @@ const SimpleNoteEditor = ({
 
         {activeTab === 'files' && (
           <div>
-            <div className="mb-4">
+            <div className="mb-3">
               <h4 className="font-bold text-gray-900 flex items-center gap-2 text-sm sm:text-base">
                 📁 File Attachments
                 {files.length > 0 && (
@@ -445,7 +777,7 @@ const SimpleNoteEditor = ({
                   </span>
                 )}
               </h4>
-              <p className="text-xs sm:text-sm text-gray-600 mt-1">
+              <p className="text-xs sm:text-sm text-gray-600 mt-0.5">
                 Attach PDFs, documents, and other files
               </p>
             </div>
@@ -455,7 +787,7 @@ const SimpleNoteEditor = ({
 
         {activeTab === 'links' && (
           <div>
-            <div className="mb-4">
+            <div className="mb-3">
               <h4 className="font-bold text-gray-900 flex items-center gap-2 text-sm sm:text-base">
                 🔗 Links & References
                 {links.length > 0 && (
@@ -464,7 +796,7 @@ const SimpleNoteEditor = ({
                   </span>
                 )}
               </h4>
-              <p className="text-xs sm:text-sm text-gray-600 mt-1">
+              <p className="text-xs sm:text-sm text-gray-600 mt-0.5">
                 Add useful links and online resources
               </p>
             </div>
@@ -474,7 +806,7 @@ const SimpleNoteEditor = ({
 
         {activeTab === 'code' && (
           <div>
-            <div className="mb-4">
+            <div className="mb-3">
               <h4 className="font-bold text-gray-900 flex items-center gap-2 text-sm sm:text-base">
                 💻 Code Snippets
                 {codeSnippets.length > 0 && (
@@ -483,62 +815,51 @@ const SimpleNoteEditor = ({
                   </span>
                 )}
               </h4>
-              <p className="text-xs sm:text-sm text-gray-600 mt-1">
+              <p className="text-xs sm:text-sm text-gray-600 mt-0.5">
                 Save code examples with syntax highlighting
               </p>
             </div>
-            <CodeSnippetManager 
-              snippets={codeSnippets} 
-              onSnippetsChange={setCodeSnippets} 
+            <CodeSnippetManager
+              snippets={codeSnippets}
+              onSnippetsChange={setCodeSnippets}
             />
           </div>
         )}
       </div>
 
-      {/* Actions */}
-      <div className="flex flex-col sm:flex-row gap-3 p-4 sm:p-6 bg-gray-50 border-t-2 border-gray-200">
+      <div className="flex flex-col sm:flex-row gap-2.5 p-3.5 sm:p-4 bg-gray-50 border-t border-gray-200">
         <button
-          type="button" 
+          type="button"
           onClick={handleSave}
           disabled={saving || !hasAnyContent()}
-          className="flex-1 flex items-center justify-center gap-2 px-6 py-3 bg-gray-900 text-white rounded-xl hover:bg-black transition-all font-bold shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-gray-900 active:scale-95"
+          className="flex-1 flex items-center justify-center gap-2 px-5 py-2.5 bg-gray-900 text-white rounded-xl hover:bg-black transition-all font-bold shadow-md disabled:opacity-50 disabled:cursor-not-allowed active:scale-95 text-sm sm:text-base"
         >
           {saving ? (
             <>
-              <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
+              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white" />
               <span>Saving...</span>
             </>
           ) : (
             <>
-              <FiSave size={18} /> 
+              <FiSave size={17} />
               <span>Save Content</span>
             </>
           )}
         </button>
         <button
-          type="button" 
+          type="button"
           onClick={handleCancel}
           disabled={saving}
-          className="px-6 py-3 bg-gray-200 text-gray-700 rounded-xl hover:bg-gray-300 transition-all font-bold disabled:opacity-50 disabled:cursor-not-allowed active:scale-95"
+          className="px-5 py-2.5 bg-gray-200 text-gray-700 rounded-xl hover:bg-gray-300 transition-all font-bold disabled:opacity-50 active:scale-95 text-sm sm:text-base"
         >
           Cancel
         </button>
       </div>
 
-      {/* Helper Text */}
       {!hasAnyContent() && (
-        <div className="px-4 sm:px-6 pb-6">
-          <div className="p-4 bg-gray-100 border-2 border-gray-200 rounded-xl">
-            <p className="text-xs sm:text-sm text-gray-800">
-              💡 <strong>Tip:</strong> Add at least one of the following to save:
-              <span className="block mt-2 ml-5 space-y-1">
-                <span className="block">• Text content in the editor</span>
-                <span className="block">• One or more images</span>
-                <span className="block">• File attachments</span>
-                <span className="block">• Reference links</span>
-                <span className="block">• Code snippets</span>
-              </span>
-            </p>
+        <div className="px-3.5 sm:px-4 pb-3.5">
+          <div className="p-3 bg-gray-100 border border-gray-200 rounded-xl text-xs text-gray-700">
+            💡 <strong>Tip:</strong> Write or paste notes in Editor, or attach Images, Files, Links, or Code Snippets above to save.
           </div>
         </div>
       )}

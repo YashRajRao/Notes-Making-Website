@@ -5,6 +5,76 @@ import { FiX, FiSave, FiLoader, FiAlertCircle, FiCheckCircle } from 'react-icons
 import SimpleNoteEditor from './SimpleNoteEditor';
 import toast from 'react-hot-toast';
 import { motion, AnimatePresence } from 'framer-motion';
+import { extractPlainTextFromNote, parseStructuredNoteBlocks } from '../../utils/fileUtils';
+
+const renderPreviewBlocks = (rawContent) => {
+  const blocks = parseStructuredNoteBlocks(rawContent);
+  if (blocks.length === 0) return null;
+
+  return blocks.map((block, idx) => {
+    if (block.type === 'hr') {
+      return <hr key={idx} className="my-1.5 border-gray-200" />;
+    }
+    if (block.type === 'codeblock') {
+      return (
+        <pre key={idx} className="my-1 p-2 bg-slate-900 text-slate-100 rounded-lg font-mono text-xs overflow-x-auto">
+          <code>{block.code}</code>
+        </pre>
+      );
+    }
+    if (block.type === 'h1') {
+      return (
+        <h4 key={idx} className="text-sm sm:text-base font-extrabold text-slate-900 mt-2 first:mt-0 mb-0.5 pb-0.5 border-b border-indigo-200">
+          {block.plainText}
+        </h4>
+      );
+    }
+    if (block.type === 'h2') {
+      return (
+        <h5 key={idx} className="text-xs sm:text-sm font-bold text-slate-800 mt-1.5 first:mt-0 mb-0.5 pl-2 border-l-2 border-indigo-600">
+          {block.plainText}
+        </h5>
+      );
+    }
+    if (block.type === 'h3') {
+      return (
+        <h6 key={idx} className="text-xs sm:text-[13px] font-bold text-indigo-950 mt-1.5 first:mt-0 mb-0.5">
+          {block.plainText}
+        </h6>
+      );
+    }
+    if (block.type === 'ul') {
+      return (
+        <ul key={idx} className="list-disc pl-4 my-0.5 space-y-0.5 text-xs sm:text-sm text-slate-700">
+          {block.items.map((it, i) => (
+            <li key={i}>{it.plainText}</li>
+          ))}
+        </ul>
+      );
+    }
+    if (block.type === 'ol') {
+      return (
+        <ol key={idx} className="list-decimal pl-4 my-0.5 space-y-0.5 text-xs sm:text-sm text-slate-700">
+          {block.items.map((it, i) => (
+            <li key={i}>{it.plainText}</li>
+          ))}
+        </ol>
+      );
+    }
+    if (block.type === 'callout') {
+      return (
+        <div key={idx} className="my-1 pl-2.5 py-1 bg-amber-50 border-l-2 border-amber-500 rounded-r text-xs sm:text-sm text-slate-800">
+          {block.plainText}
+        </div>
+      );
+    }
+    return (
+      <p key={idx} className="text-xs sm:text-sm text-slate-700 my-0.5 leading-relaxed">
+        {block.plainText}
+      </p>
+    );
+  });
+};
 
 const ConceptForm = ({ concept, onSubmit, onClose, level, isLoading = false }) => {
   const [formData, setFormData] = useState({
@@ -371,15 +441,14 @@ const ConceptForm = ({ concept, onSubmit, onClose, level, isLoading = false }) =
                 <motion.div 
                   initial={{ opacity: 0 }} 
                   animate={{ opacity: 1 }} 
-                  className="bg-gradient-to-br from-gray-50 to-slate-50 rounded-xl p-4 sm:p-5 border-2 border-gray-100"
+                  className="bg-gradient-to-br from-gray-50 to-slate-50 rounded-xl p-3.5 sm:p-4 border-2 border-gray-100"
                 >
-                  {noteContent.content && (
-                    <div className="text-gray-700 whitespace-pre-wrap mb-3 text-sm sm:text-base leading-relaxed">
-                      {noteContent.content.substring(0, 200)}
-                      {noteContent.content.length > 200 && '...'}
+                  {extractPlainTextFromNote(noteContent.content) && (
+                    <div className="bg-white rounded-lg p-3 border border-gray-200 max-h-48 overflow-y-auto mb-2.5">
+                      {renderPreviewBlocks(noteContent.content)}
                     </div>
                   )}
-                  <div className="mt-3 flex flex-wrap gap-3 sm:gap-4 text-xs sm:text-sm text-gray-600 font-medium">
+                  <div className="flex flex-wrap gap-3 sm:gap-4 text-xs sm:text-sm text-gray-600 font-medium">
                     <span className="inline-flex items-center gap-1.5">
                       🖼️ {noteContent.images?.length || 0} images
                     </span>
@@ -393,7 +462,7 @@ const ConceptForm = ({ concept, onSubmit, onClose, level, isLoading = false }) =
                       💻 {noteContent.codeSnippets?.length || 0} code
                     </span>
                   </div>
-                  {(!noteContent.content || !noteContent.content.trim()) &&
+                  {!extractPlainTextFromNote(noteContent.content) &&
                     (!noteContent.images || noteContent.images.length === 0) &&
                     (!noteContent.files || noteContent.files.length === 0) &&
                     (!noteContent.links || noteContent.links.length === 0) &&

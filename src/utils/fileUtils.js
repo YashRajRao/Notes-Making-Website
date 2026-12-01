@@ -398,13 +398,391 @@ const normalizePdfText = (value) => {
     .trim();
 };
 
-const stripInlineMarkdown = (line) => {
-  return line
-    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1 ($2)')
-    .replace(/\*\*([^*]+)\*\*/g, '$1')
-    .replace(/__([^_]+)__/g, '$1')
-    .replace(/\*([^*\n]+)\*/g, '$1')
-    .replace(/`([^`]+)`/g, '$1');
+export const decodeHtmlEntities = (str) => {
+  if (!str || typeof str !== 'string') return '';
+  return str
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&#160;/g, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => {
+      const cp = parseInt(hex, 16);
+      return Number.isFinite(cp) ? String.fromCodePoint(cp) : '';
+    })
+    .replace(/&#(\d+);/g, (_, dec) => {
+      const cp = parseInt(dec, 10);
+      return Number.isFinite(cp) ? String.fromCodePoint(cp) : '';
+    });
+};
+
+export const escapeHtml = (str) => {
+  if (!str || typeof str !== 'string') return '';
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+};
+
+export const isStructuredHtmlNote = (raw) => {
+  if (!raw || typeof raw !== 'string') return false;
+  return /<(?:h[1-6]|p|ul|ol|li|blockquote|pre|div|strong|b|em|i|u|mark|code|br)\b/i.test(raw);
+};
+
+export const extractPlainTextFromNote = (raw) => {
+  if (!raw || typeof raw !== 'string') return '';
+  if (!isStructuredHtmlNote(raw)) {
+    return raw.replace(/\r\n/g, '\n').trim();
+  }
+  const withBreaks = raw
+    .replace(/<script[\s\S]*?<\/script>/gi, '')
+    .replace(/<style[\s\S]*?<\/style>/gi, '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(?:p|div|h[1-6]|li|blockquote|pre|tr)>/gi, '\n')
+    .replace(/<[^>]+>/g, '');
+  return decodeHtmlEntities(withBreaks)
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+};
+
+export const sanitizeNoteHtml = (rawHtml) => {
+  if (!rawHtml || typeof rawHtml !== 'string') return '';
+
+  let html = rawHtml
+    .replace(/\r\n/g, '\n')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<(?:script|style|iframe|object|embed|meta|link)[\s\S]*?<\/(?:script|style|iframe|object|embed)>/gi, '')
+    .replace(/<(?:meta|link|img|input|button|form)[^>]*\/?>/gi, '');
+
+  html = html.replace(/<span\b([^>]*)>([\s\S]*?)<\/span>/gi, (_, attrs, inner) => {
+    const styleMatch = attrs.match(/style\s*=\s*["']([^"']*)["']/i);
+    if (!styleMatch) return inner;
+    const style = styleMatch[1];
+    let wrapped = inner;
+    if (/background(?:-color)?\s*:\s*(?!transparent|none|rgba?\(\s*0\s*,\s*0\s*,\s*0\s*,\s*0\s*\)|#fff(?:fff)?\b|white\b)/i.test(style)) {
+      wrapped = `<mark>${wrapped}</mark>`;
+    }
+    if (/font-weight\s*:\s*(?:bold|[6-9]00)/i.test(style)) {
+      wrapped = `<strong>${wrapped}</strong>`;
+    }
+    if (/font-style\s*:\s*italic/i.test(style)) {
+      wrapped = `<em>${wrapped}</em>`;
+    }
+    if (/text-decoration[^;]*underline/i.test(style)) {
+      wrapped = `<u>${wrapped}</u>`;
+    }
+    return wrapped;
+  });
+
+  html = html
+    .replace(/<(\/?)b\b[^>]*>/gi, '<$1strong>')
+    .replace(/<(\/?)i\b[^>]*>/gi, '<$1em>')
+    .replace(/<(\/?)h[4-6]\b[^>]*>/gi, '<$1h3>')
+    .replace(/<div\b[^>]*>/gi, '<p>')
+    .replace(/<\/div>/gi, '</p>');
+
+  const allowedTags = new Set([
+    'h1', 'h2', 'h3', 'p', 'ul', 'ol', 'li', 'blockquote', 'pre',
+    'code', 'strong', 'em', 'u', 'mark', 'br', 'hr'
+  ]);
+
+  html = html.replace(/<(\/?)([a-z0-9]+)\b[^>]*(\/?)>/gi, (full, slash, tagName) => {
+    const lower = tagName.toLowerCase();
+    if (!allowedTags.has(lower)) return '';
+    if (lower === 'br' || lower === 'hr') return `<${lower}>`;
+    return `<${slash ? '/' : ''}${lower}>`;
+  });
+
+  html = html
+    .replace(/<p>\s*(?:<br>\s*)+<\/p>/gi, '')
+    .replace(/<p>\s*(?:&nbsp;|\s)*<\/p>/gi, '')
+    .replace(/(<br>\s*){3,}/gi, '<br><br>')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+
+  if (!extractPlainTextFromNote(html)) {
+    return '';
+  }
+
+  return html;
+};
+
+const formatInlineMarkdownToHtml = (line) => {
+  const escaped = escapeHtml(line);
+  return escaped
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/__([^_]+)__/g, '<strong>$1</strong>')
+    .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?:;]|$)/g, '$1<em>$2</em>');
+};
+
+const looksLikeSectionHeading = (trimmed, nextTrimmed, prevWasBlank) => {
+  if (!prevWasBlank || !trimmed || trimmed.length > 72) return false;
+  if (/^[•\-*>\d]/.test(trimmed) && !/^\d+(?:\.\d+)*\s+[A-Z]/.test(trimmed)) return false;
+  if (/[.!?,;]$/.test(trimmed) && !trimmed.endsWith(':')) return false;
+  if (trimmed.endsWith(':') && trimmed.length <= 58 && nextTrimmed) return true;
+  const wordCount = trimmed.split(/\s+/).length;
+  if (wordCount >= 1 && wordCount <= 8 && /^[A-Z0-9]/.test(trimmed) && nextTrimmed && nextTrimmed.length > trimmed.length + 12) {
+    return true;
+  }
+  return false;
+};
+
+export const convertNoteToEditorHtml = (rawContent, options = {}) => {
+  const { smartHeadings = false } = options;
+  if (!rawContent || typeof rawContent !== 'string') return '';
+
+  if (isStructuredHtmlNote(rawContent)) {
+    if (!smartHeadings) {
+      return sanitizeNoteHtml(rawContent);
+    }
+    const plain = extractPlainTextFromNote(rawContent);
+    if (!plain) return '';
+    return convertNoteToEditorHtml(plain, { smartHeadings: true });
+  }
+
+  const lines = rawContent.replace(/\r\n/g, '\n').split('\n');
+  const htmlBlocks = [];
+  let inCodeBlock = false;
+  let codeLines = [];
+  let listType = null;
+  let listItems = [];
+  let prevWasBlank = true;
+
+  const flushList = () => {
+    if (listType && listItems.length > 0) {
+      htmlBlocks.push(`<${listType}>${listItems.map((it) => `<li>${it}</li>`).join('')}</${listType}>`);
+    }
+    listType = null;
+    listItems = [];
+  };
+
+  for (let idx = 0; idx < lines.length; idx++) {
+    const rawLine = lines[idx];
+    const trimmed = rawLine.trim();
+    const nextTrimmed = idx + 1 < lines.length ? lines[idx + 1].trim() : '';
+
+    if (trimmed.startsWith('```')) {
+      flushList();
+      if (inCodeBlock) {
+        htmlBlocks.push(`<pre><code>${escapeHtml(codeLines.join('\n'))}</code></pre>`);
+        codeLines = [];
+        inCodeBlock = false;
+      } else {
+        inCodeBlock = true;
+      }
+      prevWasBlank = false;
+      continue;
+    }
+
+    if (inCodeBlock) {
+      codeLines.push(rawLine);
+      continue;
+    }
+
+    if (!trimmed) {
+      flushList();
+      prevWasBlank = true;
+      continue;
+    }
+
+    if (/^(-{3,}|\*{3,})$/.test(trimmed)) {
+      flushList();
+      htmlBlocks.push('<hr>');
+      prevWasBlank = true;
+      continue;
+    }
+
+    const hMatch = trimmed.match(/^(#{1,3})\s+(.+)$/);
+    if (hMatch) {
+      flushList();
+      const level = hMatch[1].length;
+      htmlBlocks.push(`<h${level}>${formatInlineMarkdownToHtml(hMatch[2])}</h${level}>`);
+      prevWasBlank = false;
+      continue;
+    }
+
+    const ulMatch = trimmed.match(/^(?:•|-|\*|\+)\s+(.+)$/);
+    if (ulMatch) {
+      if (listType && listType !== 'ul') flushList();
+      listType = 'ul';
+      listItems.push(formatInlineMarkdownToHtml(ulMatch[1]));
+      prevWasBlank = false;
+      continue;
+    }
+
+    const olMatch = trimmed.match(/^\d+[.)]\s+(.+)$/);
+    if (olMatch && (!smartHeadings || trimmed.length > 55 || listType === 'ol' || /^\d+[.)]\s/.test(nextTrimmed))) {
+      if (listType && listType !== 'ol') flushList();
+      listType = 'ol';
+      listItems.push(formatInlineMarkdownToHtml(olMatch[1]));
+      prevWasBlank = false;
+      continue;
+    }
+
+    if (trimmed.startsWith('>')) {
+      flushList();
+      const quoteBody = trimmed.replace(/^>\s*/, '');
+      htmlBlocks.push(`<blockquote>${formatInlineMarkdownToHtml(quoteBody)}</blockquote>`);
+      prevWasBlank = false;
+      continue;
+    }
+
+    flushList();
+
+    if (smartHeadings && looksLikeSectionHeading(trimmed, nextTrimmed, prevWasBlank)) {
+      const cleanHeading = trimmed.endsWith(':') && trimmed.length <= 58 ? trimmed.slice(0, -1) : trimmed;
+      const tag = htmlBlocks.length === 0 ? 'h1' : 'h2';
+      htmlBlocks.push(`<${tag}>${formatInlineMarkdownToHtml(cleanHeading)}</${tag}>`);
+      prevWasBlank = false;
+      continue;
+    }
+
+    htmlBlocks.push(`<p>${formatInlineMarkdownToHtml(trimmed)}</p>`);
+    prevWasBlank = false;
+  }
+
+  flushList();
+  if (inCodeBlock && codeLines.length > 0) {
+    htmlBlocks.push(`<pre><code>${escapeHtml(codeLines.join('\n'))}</code></pre>`);
+  }
+
+  return sanitizeNoteHtml(htmlBlocks.join(''));
+};
+
+const parseInlineRunsFromHtml = (inlineHtml) => {
+  if (!inlineHtml) return [];
+  const runs = [];
+  const state = { bold: false, italic: false, underline: false, highlight: false, code: false };
+  const tokenRe = /(<\/?(?:strong|b|em|i|u|mark|code|br)\b[^>]*>)/gi;
+  const parts = inlineHtml.split(tokenRe);
+
+  parts.forEach((part) => {
+    if (!part) return;
+    const tagMatch = part.match(/^<(\/?)([a-z0-9]+)\b[^>]*>$/i);
+    if (tagMatch) {
+      const closing = Boolean(tagMatch[1]);
+      const tag = tagMatch[2].toLowerCase();
+      if (tag === 'br') {
+        runs.push({ text: '\n', br: true });
+      } else if (tag === 'strong' || tag === 'b') {
+        state.bold = !closing;
+      } else if (tag === 'em' || tag === 'i') {
+        state.italic = !closing;
+      } else if (tag === 'u') {
+        state.underline = !closing;
+      } else if (tag === 'mark') {
+        state.highlight = !closing;
+      } else if (tag === 'code') {
+        state.code = !closing;
+      }
+      return;
+    }
+
+    const cleanPart = part.replace(/<[^>]+>/g, '');
+    const text = decodeHtmlEntities(cleanPart);
+    if (text) {
+      runs.push({
+        text,
+        bold: state.bold,
+        italic: state.italic,
+        underline: state.underline,
+        highlight: state.highlight,
+        code: state.code,
+      });
+    }
+  });
+
+  return runs;
+};
+
+const runsToPlainText = (runs) => runs.map((r) => r.text || '').join('').trim();
+
+export const parseStructuredNoteBlocks = (rawContent) => {
+  if (!rawContent || typeof rawContent !== 'string' || !rawContent.trim()) {
+    return [];
+  }
+
+  const normalizedHtml = isStructuredHtmlNote(rawContent)
+    ? sanitizeNoteHtml(rawContent)
+    : convertNoteToEditorHtml(rawContent, { smartHeadings: false });
+
+  if (!normalizedHtml) return [];
+
+  const blocks = [];
+  const blockRe = /<(h1|h2|h3|p|blockquote|pre|ul|ol|hr)\b[^>]*>([\s\S]*?)<\/\1>|<(hr)\b[^>]*\/?>/gi;
+  let lastIdx = 0;
+  let match;
+
+  const pushLooseInline = (fragment) => {
+    const trimmed = fragment.trim();
+    if (!trimmed) return;
+    const runs = parseInlineRunsFromHtml(trimmed);
+    const plainText = runsToPlainText(runs);
+    if (plainText) {
+      blocks.push({ type: 'p', runs, plainText });
+    }
+  };
+
+  while ((match = blockRe.exec(normalizedHtml)) !== null) {
+    if (match.index > lastIdx) {
+      pushLooseInline(normalizedHtml.slice(lastIdx, match.index));
+    }
+    lastIdx = blockRe.lastIndex;
+
+    if (match[3] || (match[1] && match[1].toLowerCase() === 'hr')) {
+      blocks.push({ type: 'hr' });
+      continue;
+    }
+
+    const tag = match[1].toLowerCase();
+    const inner = match[2] || '';
+
+    if (tag === 'pre') {
+      const codeContent = decodeHtmlEntities(inner.replace(/<\/?code\b[^>]*>/gi, '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ''));
+      if (codeContent.trim()) {
+        blocks.push({ type: 'codeblock', code: codeContent });
+      }
+      continue;
+    }
+
+    if (tag === 'ul' || tag === 'ol') {
+      const items = [];
+      const liRe = /<li\b[^>]*>([\s\S]*?)<\/li>/gi;
+      let liMatch;
+      while ((liMatch = liRe.exec(inner)) !== null) {
+        const itemRuns = parseInlineRunsFromHtml(liMatch[1]);
+        const itemPlain = runsToPlainText(itemRuns);
+        if (itemPlain) {
+          items.push({ runs: itemRuns, plainText: itemPlain });
+        }
+      }
+      if (items.length > 0) {
+        blocks.push({ type: tag, items });
+      }
+      continue;
+    }
+
+    const runs = parseInlineRunsFromHtml(inner);
+    const plainText = runsToPlainText(runs);
+    if (!plainText) continue;
+
+    if (tag === 'blockquote') {
+      blocks.push({ type: 'callout', runs, plainText });
+    } else {
+      blocks.push({ type: tag, runs, plainText });
+    }
+  }
+
+  if (lastIdx < normalizedHtml.length) {
+    pushLooseInline(normalizedHtml.slice(lastIdx));
+  }
+
+  return blocks;
 };
 
 const hasComplexUnicode = (str) => {
@@ -1100,7 +1478,7 @@ export const downloadConceptRoadmapPdf = async ({
     doc.text(parentRelation, rowX + rowW - relW / 2 - 2.2, cursorY + 4.7, { align: 'center' });
 
     const cParts = [];
-    if (node.content.content?.trim()) cParts.push('Notes');
+    if (extractPlainTextFromNote(node.content.content)) cParts.push('Notes');
     if (node.content.images?.length) cParts.push(`${node.content.images.length} Img`);
     if (node.content.codeSnippets?.length) cParts.push(`${node.content.codeSnippets.length} Code`);
     if (node.content.files?.length) cParts.push(`${node.content.files.length} File`);
@@ -1228,8 +1606,9 @@ export const downloadConceptRoadmapPdf = async ({
     }
 
     const { content: noteText, images, files, links, codeSnippets } = node.content;
+    const structuredNoteBlocks = parseStructuredNoteBlocks(noteText);
     const hasAnyNodeContent =
-      Boolean(noteText && noteText.trim()) ||
+      structuredNoteBlocks.length > 0 ||
       images.length > 0 ||
       files.length > 0 ||
       links.length > 0 ||
@@ -1252,123 +1631,193 @@ export const downloadConceptRoadmapPdf = async ({
       return;
     }
 
-    if (noteText && noteText.trim()) {
+    if (structuredNoteBlocks.length > 0) {
       drawSubSectionPill('EDITOR NOTES', [224, 231, 255], [55, 48, 163], cardX, cardW);
 
-      const rawLines = noteText.replace(/\r\n/g, '\n').split('\n');
-      let inCodeFence = false;
-
-      rawLines.forEach((rawLine) => {
-        const trimmed = rawLine.trim();
-
-        if (trimmed.startsWith('```')) {
-          inCodeFence = !inCodeFence;
-          cursorY += 1;
-          return;
-        }
-
-        if (inCodeFence) {
-          ensureSpace(6);
-          const codeLine = normalizePdfText(rawLine) || ' ';
-          doc.setFont('courier', 'normal');
-          doc.setFontSize(8.4);
-          const splitCode = doc.splitTextToSize(codeLine, cardW - 10);
-          splitCode.forEach((cl) => {
-            ensureSpace(5.2);
-            doc.setFillColor(241, 245, 249);
-            doc.rect(cardX + 2, cursorY - 0.5, cardW - 4, 4.8, 'F');
-            doc.setFont('courier', 'normal');
-            doc.setFontSize(8.4);
-            doc.setTextColor(15, 23, 42);
-            doc.text(cl, cardX + 4, cursorY + 3);
-            cursorY += 4.8;
-          });
-          return;
-        }
-
-        if (!trimmed) {
-          cursorY += 2.2;
-          return;
-        }
-
-        if (/^(-{3,}|\*{3,})$/.test(trimmed)) {
-          ensureSpace(4);
+      structuredNoteBlocks.forEach((block, bIdx) => {
+        if (block.type === 'hr') {
+          ensureSpace(3.5);
           doc.setDrawColor(203, 213, 225);
-          doc.line(cardX + 2, cursorY + 1.5, cardX + cardW - 2, cursorY + 1.5);
-          cursorY += 3.5;
+          doc.setLineWidth(0.25);
+          doc.line(cardX + 2, cursorY + 1.2, cardX + cardW - 2, cursorY + 1.2);
+          cursorY += 2.8;
           return;
         }
 
-        const headingMatch = trimmed.match(/^(#{1,3})\s+(.+)$/);
-        if (headingMatch) {
-          const hLevel = headingMatch[1].length;
-          const hText = stripInlineMarkdown(headingMatch[2]);
-          const hSize = hLevel === 1 ? 11.5 : hLevel === 2 ? 10.5 : 9.8;
-          ensureSpace(8);
-          cursorY += 1;
-          cursorY = drawWrappedText(hText, cardX + 2, cursorY, cardW - 4, {
-            fontSize: hSize,
+        if (block.type === 'codeblock') {
+          const codeLines = (block.code || '').replace(/\r\n/g, '\n').split('\n');
+          if (bIdx > 0) cursorY += 0.8;
+          codeLines.forEach((rawCodeLine) => {
+            const codeLine = normalizePdfText(rawCodeLine) || ' ';
+            doc.setFont('courier', 'normal');
+            doc.setFontSize(8.3);
+            const splitCode = doc.splitTextToSize(codeLine, cardW - 10);
+            splitCode.forEach((cl) => {
+              ensureSpace(4.8);
+              doc.setFillColor(241, 245, 249);
+              doc.rect(cardX + 2, cursorY - 0.4, cardW - 4, 4.4, 'F');
+              doc.setFont('courier', 'normal');
+              doc.setFontSize(8.3);
+              doc.setTextColor(15, 23, 42);
+              doc.text(cl, cardX + 4, cursorY + 2.8);
+              cursorY += 4.4;
+            });
+          });
+          cursorY += 1.2;
+          return;
+        }
+
+        if (block.type === 'h1') {
+          if (bIdx > 0) cursorY += 1.4;
+          ensureSpace(8.5);
+          cursorY = drawWrappedText(block.plainText, cardX + 2, cursorY, cardW - 4, {
+            fontSize: 11.8,
             fontStyle: 'bold',
-            color: theme.primary,
-            lineHeight: hSize * 0.48,
-          });
-          cursorY += 1;
-          return;
-        }
-
-        const bulletMatch = trimmed.match(/^([-*+])\s+(.+)$/);
-        if (bulletMatch) {
-          ensureSpace(6);
-          doc.setFillColor(theme.primary[0], theme.primary[1], theme.primary[2]);
-          doc.circle(cardX + 4, cursorY + 2.2, 0.85, 'F');
-          cursorY = drawWrappedText(stripInlineMarkdown(bulletMatch[2]), cardX + 7, cursorY, cardW - 9, {
-            fontSize: 9.3,
-            color: [30, 41, 59],
-            lineHeight: 4.4,
-          });
-          return;
-        }
-
-        const numListMatch = trimmed.match(/^(\d+\.)\s+(.+)$/);
-        if (numListMatch) {
-          ensureSpace(6);
-          doc.setFont('helvetica', 'bold');
-          doc.setFontSize(9.2);
-          doc.setTextColor(theme.primary[0], theme.primary[1], theme.primary[2]);
-          doc.text(numListMatch[1], cardX + 2.5, cursorY + 3.1);
-          cursorY = drawWrappedText(stripInlineMarkdown(numListMatch[2]), cardX + 9, cursorY, cardW - 11, {
-            fontSize: 9.3,
-            color: [30, 41, 59],
-            lineHeight: 4.4,
-          });
-          return;
-        }
-
-        if (trimmed.startsWith('>')) {
-          const quoteText = stripInlineMarkdown(trimmed.replace(/^>\s*/, ''));
-          ensureSpace(7);
-          const startQuoteY = cursorY;
-          cursorY = drawWrappedText(quoteText, cardX + 6, cursorY, cardW - 8, {
-            fontSize: 9.2,
-            fontStyle: 'italic',
-            color: [71, 85, 105],
-            lineHeight: 4.4,
+            color: [15, 23, 42],
+            lineHeight: 5.1,
           });
           doc.setDrawColor(theme.accent[0], theme.accent[1], theme.accent[2]);
-          doc.setLineWidth(0.8);
-          doc.line(cardX + 3, startQuoteY, cardX + 3, cursorY - 0.6);
-          cursorY += 1;
+          doc.setLineWidth(0.35);
+          doc.line(cardX + 2, cursorY - 0.2, cardX + Math.min(cardW - 4, 65), cursorY - 0.2);
+          cursorY += 1.5;
           return;
         }
 
-        cursorY = drawWrappedText(stripInlineMarkdown(rawLine), cardX + 2, cursorY, cardW - 4, {
-          fontSize: 9.4,
-          color: [31, 41, 55],
-          lineHeight: 4.5,
+        if (block.type === 'h2') {
+          if (bIdx > 0) cursorY += 1.1;
+          ensureSpace(7.5);
+          const h2StartY = cursorY;
+          cursorY = drawWrappedText(block.plainText, cardX + 4.8, cursorY, cardW - 7, {
+            fontSize: 10.6,
+            fontStyle: 'bold',
+            color: theme.primary,
+            lineHeight: 4.7,
+          });
+          doc.setFillColor(theme.accent[0], theme.accent[1], theme.accent[2]);
+          doc.roundedRect(cardX + 2, h2StartY + 0.3, 1.2, Math.max(3.8, cursorY - h2StartY - 1.1), 0.5, 0.5, 'F');
+          cursorY += 1.0;
+          return;
+        }
+
+        if (block.type === 'h3') {
+          if (bIdx > 0) cursorY += 0.9;
+          ensureSpace(6.8);
+          doc.setFillColor(theme.primary[0], theme.primary[1], theme.primary[2]);
+          doc.roundedRect(cardX + 2, cursorY + 1.3, 1.6, 1.6, 0.4, 0.4, 'F');
+          cursorY = drawWrappedText(block.plainText, cardX + 5, cursorY, cardW - 7, {
+            fontSize: 9.8,
+            fontStyle: 'bold',
+            color: [15, 23, 42],
+            lineHeight: 4.3,
+          });
+          cursorY += 0.7;
+          return;
+        }
+
+        if (block.type === 'ul' || block.type === 'ol') {
+          if (bIdx > 0) cursorY += 0.4;
+          (block.items || []).forEach((item, itemIdx) => {
+            ensureSpace(5.5);
+            if (block.type === 'ul') {
+              doc.setFillColor(theme.accent[0], theme.accent[1], theme.accent[2]);
+              doc.circle(cardX + 4.2, cursorY + 2.1, 0.8, 'F');
+              cursorY = drawWrappedText(item.plainText, cardX + 7, cursorY, cardW - 9, {
+                fontSize: 9.2,
+                color: [51, 65, 85],
+                lineHeight: 4.0,
+              });
+            } else {
+              doc.setFont('helvetica', 'bold');
+              doc.setFontSize(9.0);
+              doc.setTextColor(theme.primary[0], theme.primary[1], theme.primary[2]);
+              doc.text(`${itemIdx + 1}.`, cardX + 2.5, cursorY + 2.9);
+              cursorY = drawWrappedText(item.plainText, cardX + 8.5, cursorY, cardW - 10.5, {
+                fontSize: 9.2,
+                color: [51, 65, 85],
+                lineHeight: 4.0,
+              });
+            }
+            cursorY += 0.5;
+          });
+          cursorY += 0.6;
+          return;
+        }
+
+        if (block.type === 'callout') {
+          if (bIdx > 0) cursorY += 0.8;
+          const cleanCallout = normalizePdfText(block.plainText);
+          if (cleanCallout) {
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(9.1);
+            const estLines = doc.splitTextToSize(cleanCallout, cardW - 11);
+            const boxH = Math.max(6.8, estLines.length * 4.0 + 2.8);
+            if (boxH <= 70) {
+              ensureSpace(boxH + 1);
+              doc.setFillColor(255, 251, 235);
+              doc.setDrawColor(253, 230, 138);
+              doc.setLineWidth(0.25);
+              doc.roundedRect(cardX + 2, cursorY, cardW - 4, boxH, 1.2, 1.2, 'FD');
+              doc.setFillColor(245, 158, 11);
+              doc.roundedRect(cardX + 2, cursorY, 1.3, boxH, 0.6, 0.6, 'F');
+              drawWrappedText(block.plainText, cardX + 5.5, cursorY + 1.5, cardW - 10, {
+                fontSize: 9.1,
+                fontStyle: 'bold',
+                color: [120, 53, 15],
+                lineHeight: 4.0,
+              });
+              cursorY += boxH + 1.2;
+              return;
+            }
+          }
+          const startQuoteY = cursorY;
+          cursorY = drawWrappedText(block.plainText, cardX + 6, cursorY, cardW - 8, {
+            fontSize: 9.1,
+            fontStyle: 'italic',
+            color: [71, 85, 105],
+            lineHeight: 4.0,
+          });
+          doc.setDrawColor(245, 158, 11);
+          doc.setLineWidth(0.9);
+          doc.line(cardX + 3, startQuoteY, cardX + 3, cursorY - 0.5);
+          cursorY += 1.0;
+          return;
+        }
+
+        const nonBreakRuns = (block.runs || []).filter((r) => !r.br && r.text && r.text.trim());
+        const allBold = nonBreakRuns.length > 0 && nonBreakRuns.every((r) => r.bold);
+        const hasHighlight = nonBreakRuns.some((r) => r.highlight);
+
+        if (hasHighlight && !hasComplexUnicode(block.plainText)) {
+          const cleanP = normalizePdfText(block.plainText);
+          doc.setFont('helvetica', allBold ? 'bold' : 'normal');
+          doc.setFontSize(9.2);
+          const pLines = doc.splitTextToSize(cleanP, cardW - 8);
+          const hlH = pLines.length * 4.0 + 1.8;
+          if (hlH <= 50) {
+            ensureSpace(hlH + 1);
+            doc.setFillColor(254, 249, 195);
+            doc.roundedRect(cardX + 2, cursorY - 0.2, cardW - 4, hlH, 1.0, 1.0, 'F');
+            drawWrappedText(block.plainText, cardX + 4, cursorY + 0.8, cardW - 8, {
+              fontSize: 9.2,
+              fontStyle: allBold ? 'bold' : 'normal',
+              color: [30, 41, 59],
+              lineHeight: 4.0,
+            });
+            cursorY += hlH + 1.0;
+            return;
+          }
+        }
+
+        cursorY = drawWrappedText(block.plainText, cardX + 2, cursorY, cardW - 4, {
+          fontSize: 9.2,
+          fontStyle: allBold ? 'bold' : 'normal',
+          color: allBold ? [15, 23, 42] : [51, 65, 85],
+          lineHeight: 4.0,
         });
+        cursorY += 1.0;
       });
 
-      cursorY += 3;
+      cursorY += 1.8;
     }
 
     if (images.length > 0) {

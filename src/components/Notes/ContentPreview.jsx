@@ -1,8 +1,9 @@
-import { FiImage, FiFile, FiLink,FiCode } from 'react-icons/fi';
+import { FiImage, FiFile, FiLink, FiCode } from 'react-icons/fi';
+import { extractPlainTextFromNote } from '../../utils/fileUtils';
 
 const ContentPreview = ({ content }) => {
   if (!content) return null;
-  const hasContent = content.content && content.content.trim();
+  const hasContent = Boolean(extractPlainTextFromNote(content.content));
   const hasImages = content.images && content.images.length > 0;
   const hasFiles = content.files && content.files.length > 0;
   const hasLinks = content.links && content.links.length > 0;

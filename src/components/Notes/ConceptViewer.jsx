@@ -6,6 +6,7 @@ import ImageDisplay from './ImageDisplay';
 import FilesList from './FilesList';
 import LinksDisplay from './LinksDisplay';
 import CodeSnippetsDisplay from './CodeSnippetsDisplay';
+import { extractPlainTextFromNote, parseStructuredNoteBlocks } from '../../utils/fileUtils';
 
 const formatConceptDate = (timestamp) => {
   if (!timestamp) return null;
@@ -31,145 +32,170 @@ const formatConceptDate = (timestamp) => {
   }
 };
 
-const parseInlineFormatting = (text) => {
-  if (!text) return null;
+const renderInlineRuns = (runs) => {
+  if (!runs || runs.length === 0) return null;
 
-  const tokens = text.split(/(`[^`]+`|\*\*[^*]+\*\*|\*[^*\n]+\*)/g);
+  return runs.map((run, idx) => {
+    if (run.br) {
+      return <br key={idx} />;
+    }
 
-  return tokens.map((token, index) => {
-    if (!token) return null;
-
-    if (token.startsWith('`') && token.endsWith('`') && token.length > 2) {
+    if (run.code) {
       return (
         <code
-          key={index}
-          className="px-1.5 py-0.5 mx-0.5 bg-gray-200/80 text-gray-900 rounded font-mono text-[0.9em]"
+          key={idx}
+          className="px-1.5 py-0.5 mx-0.5 bg-slate-100 text-indigo-950 border border-slate-200 rounded font-mono text-[0.88em]"
         >
-          {token.slice(1, -1)}
+          {run.text}
         </code>
       );
     }
 
-    if (token.startsWith('**') && token.endsWith('**') && token.length > 4) {
-      return (
-        <strong key={index} className="font-bold text-gray-900">
-          {token.slice(2, -2)}
-        </strong>
+    let node = run.text;
+
+    if (run.bold) {
+      node = <strong className="font-bold text-slate-900">{node}</strong>;
+    }
+    if (run.italic) {
+      node = <em className="italic">{node}</em>;
+    }
+    if (run.underline) {
+      node = <u className="underline underline-offset-2">{node}</u>;
+    }
+    if (run.highlight) {
+      node = (
+        <mark className="bg-yellow-200/90 text-slate-900 px-1 rounded-sm">
+          {node}
+        </mark>
       );
     }
 
-    if (token.startsWith('*') && token.endsWith('*') && token.length > 2) {
-      return (
-        <em key={index} className="italic text-gray-800">
-          {token.slice(1, -1)}
-        </em>
-      );
-    }
-
-    return token;
+    return <span key={idx}>{node}</span>;
   });
 };
 
-const renderFormattedNotes = (rawText) => {
-  if (!rawText) return null;
+const SIZE_PRESETS = {
+  sm: {
+    h1: 'text-base sm:text-lg',
+    h2: 'text-sm sm:text-base',
+    h3: 'text-xs sm:text-sm',
+    body: 'text-xs sm:text-sm leading-[1.55]',
+  },
+  md: {
+    h1: 'text-lg sm:text-xl',
+    h2: 'text-base sm:text-[17px]',
+    h3: 'text-sm sm:text-[15px]',
+    body: 'text-sm sm:text-[15px] leading-[1.58]',
+  },
+  lg: {
+    h1: 'text-xl sm:text-2xl',
+    h2: 'text-lg sm:text-xl',
+    h3: 'text-base sm:text-lg',
+    body: 'text-base sm:text-[17px] leading-[1.62]',
+  },
+};
 
-  const lines = rawText.split('\n');
-  const elements = [];
-  let inCodeBlock = false;
-  let codeBlockLines = [];
+const renderFormattedNotes = (rawText, sizeKey = 'md') => {
+  const blocks = parseStructuredNoteBlocks(rawText);
+  if (blocks.length === 0) return null;
 
-  lines.forEach((line, index) => {
-    const trimmed = line.trim();
+  const sz = SIZE_PRESETS[sizeKey] || SIZE_PRESETS.md;
 
-    if (trimmed.startsWith('```')) {
-      if (inCodeBlock) {
-        elements.push(
-          <pre
-            key={`code-${index}`}
-            className="my-3 p-3 sm:p-4 bg-gray-900 text-gray-100 rounded-xl overflow-x-auto font-mono text-xs sm:text-sm leading-relaxed"
-          >
-            <code>{codeBlockLines.join('\n')}</code>
-          </pre>
-        );
-        codeBlockLines = [];
-        inCodeBlock = false;
-      } else {
-        inCodeBlock = true;
-      }
-      return;
+  return blocks.map((block, index) => {
+    if (block.type === 'hr') {
+      return <hr key={index} className="my-2 border-gray-200" />;
     }
 
-    if (inCodeBlock) {
-      codeBlockLines.push(line);
-      return;
-    }
-
-    if (!trimmed) {
-      elements.push(<div key={`space-${index}`} className="h-3" />);
-      return;
-    }
-
-    if (line.startsWith('### ')) {
-      elements.push(
-        <h3 key={index} className="text-base sm:text-lg lg:text-xl font-bold text-gray-900 mt-4 mb-1.5">
-          {parseInlineFormatting(line.slice(4))}
-        </h3>
+    if (block.type === 'codeblock') {
+      return (
+        <pre
+          key={index}
+          className="my-1.5 p-2.5 sm:p-3 bg-slate-900 text-slate-100 rounded-lg overflow-x-auto font-mono text-xs sm:text-[13px] leading-relaxed"
+        >
+          <code>{block.code}</code>
+        </pre>
       );
-      return;
     }
 
-    if (line.startsWith('## ')) {
-      elements.push(
-        <h2 key={index} className="text-lg sm:text-xl lg:text-2xl font-bold text-gray-900 mt-5 mb-2">
-          {parseInlineFormatting(line.slice(3))}
-        </h2>
-      );
-      return;
-    }
-
-    if (line.startsWith('# ')) {
-      elements.push(
-        <h1 key={index} className="text-xl sm:text-2xl lg:text-3xl font-bold text-gray-900 mt-5 mb-2">
-          {parseInlineFormatting(line.slice(2))}
+    if (block.type === 'h1') {
+      return (
+        <h1
+          key={index}
+          className={`${sz.h1} font-extrabold text-slate-900 mt-3 first:mt-0 mb-1 pb-1 border-b border-indigo-200 leading-snug`}
+        >
+          {renderInlineRuns(block.runs)}
         </h1>
       );
-      return;
     }
 
-    const bulletMatch = line.match(/^(\s*)(?:•|-|\*)\s+(.*)$/);
-    if (bulletMatch) {
-      elements.push(
-        <div key={index} className="flex items-start gap-2.5 pl-2 my-1">
-          <span className="text-gray-900 font-bold select-none">•</span>
-          <span className="flex-1 whitespace-pre-wrap">{parseInlineFormatting(bulletMatch[2])}</span>
-        </div>
+    if (block.type === 'h2') {
+      return (
+        <h2
+          key={index}
+          className={`${sz.h2} font-bold text-slate-800 mt-2.5 first:mt-0 mb-1 pl-2.5 border-l-[3px] border-indigo-600 leading-snug`}
+        >
+          {renderInlineRuns(block.runs)}
+        </h2>
       );
-      return;
     }
 
-    elements.push(
-      <p key={index} className="whitespace-pre-wrap my-1">
-        {parseInlineFormatting(line)}
+    if (block.type === 'h3') {
+      return (
+        <h3
+          key={index}
+          className={`${sz.h3} font-bold text-indigo-950 mt-2 first:mt-0 mb-0.5 leading-snug`}
+        >
+          {renderInlineRuns(block.runs)}
+        </h3>
+      );
+    }
+
+    if (block.type === 'ul') {
+      return (
+        <ul key={index} className={`list-disc pl-5 my-1 space-y-0.5 text-slate-700 ${sz.body}`}>
+          {block.items.map((item, liIdx) => (
+            <li key={liIdx} className="leading-[1.52]">
+              {renderInlineRuns(item.runs)}
+            </li>
+          ))}
+        </ul>
+      );
+    }
+
+    if (block.type === 'ol') {
+      return (
+        <ol key={index} className={`list-decimal pl-5 my-1 space-y-0.5 text-slate-700 ${sz.body}`}>
+          {block.items.map((item, liIdx) => (
+            <li key={liIdx} className="leading-[1.52]">
+              {renderInlineRuns(item.runs)}
+            </li>
+          ))}
+        </ol>
+      );
+    }
+
+    if (block.type === 'callout') {
+      return (
+        <blockquote
+          key={index}
+          className={`my-1.5 pl-3 pr-2.5 py-1.5 bg-amber-50 border-l-[3px] border-amber-500 rounded-r-lg text-slate-800 ${sz.body}`}
+        >
+          {renderInlineRuns(block.runs)}
+        </blockquote>
+      );
+    }
+
+    return (
+      <p key={index} className={`text-slate-700 my-1 whitespace-pre-wrap ${sz.body}`}>
+        {renderInlineRuns(block.runs)}
       </p>
     );
   });
-
-  if (inCodeBlock && codeBlockLines.length > 0) {
-    elements.push(
-      <pre
-        key="code-unclosed"
-        className="my-3 p-3 sm:p-4 bg-gray-900 text-gray-100 rounded-xl overflow-x-auto font-mono text-xs sm:text-sm leading-relaxed"
-      >
-        <code>{codeBlockLines.join('\n')}</code>
-      </pre>
-    );
-  }
-
-  return elements;
 };
 
 const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
   const [activeTab, setActiveTab] = useState(null);
+  const [readerSize, setReaderSize] = useState('md');
 
   // Memoize available tabs
   const availableTabs = useMemo(() => {
@@ -181,7 +207,7 @@ const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
         icon: '📝',
         label: 'Notes',
         shortLabel: 'Notes',
-        hasContent: Boolean(concept.content.content && concept.content.content.trim()),
+        hasContent: Boolean(extractPlainTextFromNote(concept.content.content)),
         count: null
       },
       {
@@ -258,9 +284,34 @@ const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
             transition={{ duration: 0.3 }}
             className="w-full"
           >
-            <div className="bg-gradient-to-br from-gray-50 to-slate-50 rounded-xl p-4 sm:p-6 lg:p-8 border-2 border-gray-100">
-              <div className="text-sm sm:text-base lg:text-lg text-gray-700 leading-relaxed">
-                {renderFormattedNotes(concept.content.content)}
+            <div className="bg-white rounded-xl p-4 sm:p-5 border border-gray-200 shadow-xs">
+              <div className="flex items-center justify-between gap-2 pb-2.5 mb-3 border-b border-gray-100">
+                <span className="text-xs font-bold uppercase tracking-wider text-indigo-700">
+                  Study Notes
+                </span>
+                <div className="inline-flex items-center bg-gray-100 rounded-lg p-0.5 border border-gray-200">
+                  {[
+                    { id: 'sm', label: 'A-' },
+                    { id: 'md', label: 'A' },
+                    { id: 'lg', label: 'A+' },
+                  ].map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setReaderSize(opt.id)}
+                      className={`px-2 py-0.5 rounded-md text-xs font-bold transition-colors ${
+                        readerSize === opt.id
+                          ? 'bg-white text-gray-900 shadow-xs'
+                          : 'text-gray-500 hover:text-gray-900'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="text-slate-700">
+                {renderFormattedNotes(concept.content.content, readerSize)}
               </div>
             </div>
           </motion.div>
