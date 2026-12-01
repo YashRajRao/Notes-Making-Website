@@ -1,7 +1,7 @@
 
 // ==========================================
 import { useState, useEffect, useCallback } from 'react';
-import { FiX, FiSave, FiLoader, FiAlertCircle, FiCheckCircle } from 'react-icons/fi';
+import { FiX, FiSave, FiLoader, FiAlertCircle, FiCheckCircle, FiEdit2, FiLayers, FiFileText, FiImage, FiFile, FiLink, FiCode, FiCommand } from 'react-icons/fi';
 import SimpleNoteEditor from './SimpleNoteEditor';
 import toast from 'react-hot-toast';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -265,66 +265,68 @@ const ConceptForm = ({ concept, onSubmit, onClose, level, isLoading = false }) =
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4 z-50 overflow-y-auto"
+      className="fixed inset-0 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4 z-50 overflow-y-auto"
       onClick={(e) => e.target === e.currentTarget && !loading && handleClose()}
     >
       <motion.div
-        initial={{ scale: 0.9, opacity: 0, y: 50 }}
+        initial={{ scale: 0.97, opacity: 0, y: 14 }}
         animate={{ scale: 1, opacity: 1, y: 0 }}
-        exit={{ scale: 0.9, opacity: 0, y: 50 }}
-        transition={{ type: "spring", duration: 0.5 }}
-        className="relative bg-white rounded-2xl shadow-2xl max-w-4xl w-full my-2 sm:my-8 max-h-[92dvh] sm:max-h-[90vh] flex flex-col overflow-hidden"
+        exit={{ scale: 0.97, opacity: 0, y: 14 }}
+        transition={{ duration: 0.18 }}
+        className="relative bg-white rounded-2xl border border-slate-200 shadow-xl max-w-4xl w-full my-2 sm:my-6 max-h-[92dvh] sm:max-h-[90vh] flex flex-col overflow-hidden"
       >
-        {/* Header */}
-        <div className="flex-shrink-0 flex flex-col sm:flex-row justify-between items-start gap-3 sm:gap-0 p-4 sm:p-6 border-b border-gray-200 bg-gradient-to-r from-gray-50 via-white to-gray-50">
-          <div className="flex flex-wrap items-center gap-2 sm:gap-3 flex-1 pr-11 sm:pr-0">
-            <h2 className="text-lg sm:text-2xl font-bold text-gray-900">
-              {concept ? '✏️ Edit Concept' : '💡 Create Concept'}
+        <div className="flex-shrink-0 flex justify-between items-center gap-3 px-4 sm:px-6 py-4 border-b border-slate-200/80 bg-white">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 flex-1 min-w-0">
+            <span className="w-8 h-8 rounded-lg bg-slate-100 border border-slate-200/80 flex items-center justify-center text-slate-700 flex-shrink-0">
+              {concept ? <FiEdit2 size={15} /> : <FiLayers size={15} />}
+            </span>
+            <h2 className="text-base sm:text-lg font-semibold text-slate-900 tracking-tight">
+              {concept ? 'Edit Concept' : 'Create Concept'}
             </h2>
             {level && (
-              <span className="px-2.5 sm:px-3 py-1 bg-gray-900 text-white rounded-full text-xs sm:text-sm font-medium">
-                Level {level}
+              <span className="px-2 py-0.5 bg-slate-100 text-slate-700 border border-slate-200/80 rounded-md text-xs font-medium tabular-nums">
+                {level === 2 ? 'Main Concept' : `Level ${level - 1}`}
               </span>
             )}
             {hasUnsavedChanges && !loading && (
-              <span className="flex items-center gap-1 text-amber-600 text-xs sm:text-sm font-medium">
-                <FiAlertCircle size={14} className="sm:w-4 sm:h-4" />
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-amber-50 text-amber-700 border border-amber-200/80 rounded-md text-xs font-medium">
+                <FiAlertCircle size={12} />
                 <span className="hidden sm:inline">Unsaved changes</span>
                 <span className="sm:hidden">Unsaved</span>
               </span>
             )}
             {loading && (
-              <span className="flex items-center gap-2 text-gray-700 text-xs sm:text-sm font-medium">
-                <FiLoader className="animate-spin" size={14} />
+              <span className="inline-flex items-center gap-1.5 text-slate-600 text-xs font-medium">
+                <FiLoader className="animate-spin" size={13} />
                 <span className="hidden sm:inline">Saving...</span>
               </span>
             )}
           </div>
 
-          <button 
-            onClick={handleClose} 
-            disabled={loading} 
-            className="absolute top-4 right-4 sm:static text-gray-500 hover:text-gray-900 transition-colors p-2 hover:bg-gray-100 rounded-xl disabled:opacity-50" 
+          <button
+            onClick={handleClose}
+            disabled={loading}
+            className="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors disabled:opacity-50 cursor-pointer flex-shrink-0"
             title="Close (Esc)"
           >
-            <FiX size={22} className="sm:w-6 sm:h-6" />
+            <FiX size={18} />
           </button>
         </div>
 
-        {/* Form Content */}
         <div className="flex-1 overflow-y-auto">
-          <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-5 sm:space-y-6">
-            {/* Title Field */}
+          <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4 sm:space-y-5">
             <div>
-              <label className="block text-sm font-bold text-gray-900 mb-2">
-                Concept Title <span className="text-red-500">*</span>
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                Concept title <span className="text-red-500">*</span>
               </label>
               <input
                 type="text"
                 value={formData.title}
                 onChange={(e) => handleInputChange('title', e.target.value)}
-                className={`w-full px-4 py-3 sm:py-3.5 border-2 rounded-xl focus:ring-2 focus:ring-gray-900 focus:border-transparent transition-all duration-200 text-sm sm:text-base ${
-                  errors.title ? 'border-red-500 bg-red-50' : 'border-gray-200 hover:border-gray-300'
+                className={`w-full h-10 px-3 border rounded-lg focus:ring-2 transition-colors outline-none text-sm shadow-2xs ${
+                  errors.title
+                    ? 'border-red-400 bg-red-50/40 focus:border-red-500 focus:ring-red-500/15'
+                    : 'border-slate-200 hover:border-slate-300 focus:border-slate-900 focus:ring-slate-900/10 bg-white'
                 } ${loading ? 'opacity-60 cursor-not-allowed' : ''}`}
                 placeholder="e.g., Quadratic Formula, useState Hook"
                 required
@@ -333,95 +335,87 @@ const ConceptForm = ({ concept, onSubmit, onClose, level, isLoading = false }) =
                 autoFocus={!concept}
               />
               {errors.title && (
-                <motion.p
-                  initial={{ opacity: 0, y: -10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="mt-2 text-sm text-red-600 flex items-center gap-1.5 font-medium"
-                >
-                  <FiAlertCircle size={14} />
+                <p className="mt-1.5 text-xs text-red-600 flex items-center gap-1 font-medium">
+                  <FiAlertCircle size={13} />
                   {errors.title}
-                </motion.p>
+                </p>
               )}
-              <p className="mt-1.5 text-xs text-gray-500">
+              <p className="mt-1 text-[11px] text-slate-400 tabular-nums">
                 {formData.title.length}/100 characters
               </p>
             </div>
 
-            {/* Description Field */}
             <div>
-              <label className="block text-sm font-bold text-gray-900 mb-2">
-                Brief Description
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                Brief description <span className="text-slate-400 font-normal">(Optional)</span>
               </label>
               <textarea
                 value={formData.description}
                 onChange={(e) => handleInputChange('description', e.target.value)}
-                rows="3"
-                className={`w-full px-4 py-3 sm:py-3.5 border-2 rounded-xl focus:ring-2 focus:ring-gray-900 focus:border-transparent resize-none transition-all duration-200 text-sm sm:text-base ${
-                  errors.description ? 'border-red-500 bg-red-50' : 'border-gray-200 hover:border-gray-300'
+                rows="2"
+                className={`w-full px-3 py-2.5 border rounded-lg focus:ring-2 resize-none transition-colors outline-none text-sm shadow-2xs ${
+                  errors.description
+                    ? 'border-red-400 bg-red-50/40 focus:border-red-500 focus:ring-red-500/15'
+                    : 'border-slate-200 hover:border-slate-300 focus:border-slate-900 focus:ring-slate-900/10 bg-white'
                 } ${loading ? 'opacity-60 cursor-not-allowed' : ''}`}
                 placeholder="Short summary of this concept..."
                 disabled={loading}
                 maxLength={500}
               />
               {errors.description && (
-                <motion.p
-                  initial={{ opacity: 0, y: -10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="mt-2 text-sm text-red-600 flex items-center gap-1.5 font-medium"
-                >
-                  <FiAlertCircle size={14} />
+                <p className="mt-1.5 text-xs text-red-600 flex items-center gap-1 font-medium">
+                  <FiAlertCircle size={13} />
                   {errors.description}
-                </motion.p>
+                </p>
               )}
-              <p className="mt-1.5 text-xs text-gray-500">
+              <p className="mt-1 text-[11px] text-slate-400 tabular-nums">
                 {formData.description.length}/500 characters
               </p>
             </div>
 
-            {/* Content Section */}
-            <div className="border-t-2 border-gray-100 pt-5 sm:pt-6">
-              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4 mb-4">
-                <h3 className="text-base sm:text-lg font-bold text-gray-900 flex items-center gap-2">
-                  📝 Detailed Notes & Content
-                  <span className="text-xs sm:text-sm text-gray-500 font-normal">(Optional)</span>
+            <div className="border-t border-slate-200/80 pt-4 sm:pt-5">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 sm:gap-4 mb-3">
+                <h3 className="text-sm sm:text-[15px] font-semibold text-slate-900 flex items-center gap-2">
+                  <FiFileText size={15} className="text-slate-500" />
+                  <span>Structured Notes &amp; Attachments</span>
+                  <span className="text-xs text-slate-400 font-normal">(Optional)</span>
                 </h3>
 
                 {noteContent ? (
                   <div className="flex items-center gap-3 w-full sm:w-auto">
-                    <span className="text-sm text-gray-900 font-medium flex items-center gap-1.5">
-                      <FiCheckCircle size={16} className="text-green-600" />
-                      Content saved
+                    <span className="text-xs text-emerald-700 font-medium inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 border border-emerald-200/80 rounded-md">
+                      <FiCheckCircle size={13} className="text-emerald-600" />
+                      Saved
                     </span>
-                    <button 
-                      type="button" 
-                      onClick={() => setShowEditor(true)} 
-                      disabled={loading} 
-                      className="text-sm text-gray-900 hover:text-black font-medium underline underline-offset-2 disabled:opacity-50 transition-colors"
+                    <button
+                      type="button"
+                      onClick={() => setShowEditor(true)}
+                      disabled={loading}
+                      className="text-xs sm:text-sm text-slate-800 hover:text-slate-950 font-medium underline underline-offset-2 disabled:opacity-50 transition-colors cursor-pointer"
                     >
                       Edit Content
                     </button>
                   </div>
                 ) : (
-                  <button 
-                    type="button" 
-                    onClick={() => setShowEditor(true)} 
-                    disabled={loading} 
-                    className="w-full sm:w-auto px-4 sm:px-5 py-2.5 sm:py-3 bg-gray-900 text-white rounded-xl hover:bg-black transition-all duration-200 text-sm font-semibold shadow-lg shadow-gray-900/20 disabled:opacity-50 disabled:cursor-not-allowed"
+                  <button
+                    type="button"
+                    onClick={() => setShowEditor(true)}
+                    disabled={loading}
+                    className="w-full sm:w-auto h-9 px-4 bg-slate-900 text-white rounded-lg hover:bg-slate-800 transition-colors text-xs sm:text-sm font-medium shadow-2xs disabled:opacity-50 cursor-pointer"
                   >
                     Add Content
                   </button>
                 )}
               </div>
 
-              {/* Editor */}
               <AnimatePresence>
                 {showEditor && (
-                  <motion.div 
-                    initial={{ opacity: 0, height: 0 }} 
-                    animate={{ opacity: 1, height: 'auto' }} 
-                    exit={{ opacity: 0, height: 0 }} 
-                    transition={{ duration: 0.3 }}
-                    className="mt-4"
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={{ duration: 0.22 }}
+                    className="mt-3"
                   >
                     <SimpleNoteEditor
                       initialContent={noteContent?.content || ''}
@@ -436,30 +430,29 @@ const ConceptForm = ({ concept, onSubmit, onClose, level, isLoading = false }) =
                 )}
               </AnimatePresence>
 
-              {/* Content Preview */}
               {noteContent && !showEditor && (
-                <motion.div 
-                  initial={{ opacity: 0 }} 
-                  animate={{ opacity: 1 }} 
-                  className="bg-gradient-to-br from-gray-50 to-slate-50 rounded-xl p-3.5 sm:p-4 border-2 border-gray-100"
-                >
+                <div className="bg-slate-50/80 rounded-xl p-3.5 border border-slate-200/80">
                   {extractPlainTextFromNote(noteContent.content) && (
-                    <div className="bg-white rounded-lg p-3 border border-gray-200 max-h-48 overflow-y-auto mb-2.5">
+                    <div className="bg-white rounded-lg p-3 border border-slate-200/80 max-h-48 overflow-y-auto mb-2.5">
                       {renderPreviewBlocks(noteContent.content)}
                     </div>
                   )}
-                  <div className="flex flex-wrap gap-3 sm:gap-4 text-xs sm:text-sm text-gray-600 font-medium">
-                    <span className="inline-flex items-center gap-1.5">
-                      🖼️ {noteContent.images?.length || 0} images
+                  <div className="flex flex-wrap gap-2 text-xs text-slate-600 font-medium">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-white border border-slate-200/80 rounded-md tabular-nums">
+                      <FiImage size={12} className="text-blue-600" />
+                      {noteContent.images?.length || 0} images
                     </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      📁 {noteContent.files?.length || 0} files
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-white border border-slate-200/80 rounded-md tabular-nums">
+                      <FiFile size={12} className="text-emerald-600" />
+                      {noteContent.files?.length || 0} files
                     </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      🔗 {noteContent.links?.length || 0} links
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-white border border-slate-200/80 rounded-md tabular-nums">
+                      <FiLink size={12} className="text-violet-600" />
+                      {noteContent.links?.length || 0} links
                     </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      💻 {noteContent.codeSnippets?.length || 0} code
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-white border border-slate-200/80 rounded-md tabular-nums">
+                      <FiCode size={12} className="text-indigo-600" />
+                      {noteContent.codeSnippets?.length || 0} code
                     </span>
                   </div>
                   {!extractPlainTextFromNote(noteContent.content) &&
@@ -467,60 +460,62 @@ const ConceptForm = ({ concept, onSubmit, onClose, level, isLoading = false }) =
                     (!noteContent.files || noteContent.files.length === 0) &&
                     (!noteContent.links || noteContent.links.length === 0) &&
                     (!noteContent.codeSnippets || noteContent.codeSnippets.length === 0) && (
-                      <div className="mt-3 p-3 bg-amber-50 border-2 border-amber-200 rounded-lg text-xs sm:text-sm text-amber-800 font-medium">
-                        ⚠️ Content is empty. Add some content or remove this section.
+                      <div className="mt-2.5 p-2.5 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-800 font-medium flex items-center gap-1.5">
+                        <FiAlertCircle size={14} className="flex-shrink-0" />
+                        <span>Content is empty. Add notes or attachments above.</span>
                       </div>
                     )}
-                </motion.div>
+                </div>
               )}
             </div>
 
-            {/* Action Buttons */}
             {!showEditor && (
-              <div className="flex flex-col sm:flex-row gap-3 pt-5 sm:pt-6 border-t-2 border-gray-100">
-                <motion.button
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
+              <div className="flex flex-col-reverse sm:flex-row justify-end gap-2.5 pt-4 border-t border-slate-200/80">
+                <button
+                  type="button"
+                  onClick={handleClose}
+                  disabled={loading}
+                  className="h-9 sm:h-10 px-4 bg-white border border-slate-200 text-slate-700 rounded-lg hover:bg-slate-50 transition-colors font-medium disabled:opacity-50 text-xs sm:text-sm cursor-pointer"
+                >
+                  Cancel
+                </button>
+
+                <button
                   type="submit"
                   disabled={loading || !formData.title.trim()}
-                  className="flex-1 px-6 py-3.5 sm:py-4 bg-gray-900 text-white rounded-xl hover:bg-black transition-all duration-200 font-bold shadow-lg shadow-gray-900/30 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2.5 text-sm sm:text-base"
+                  className="flex-1 sm:flex-initial h-9 sm:h-10 px-5 bg-slate-900 text-white rounded-lg hover:bg-slate-800 transition-colors font-medium shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 text-xs sm:text-sm cursor-pointer"
                 >
                   {loading ? (
                     <>
-                      <FiLoader className="animate-spin" size={18} />
+                      <FiLoader className="animate-spin" size={15} />
                       <span>{concept ? 'Updating...' : 'Creating...'}</span>
                     </>
                   ) : (
                     <>
-                      <FiSave size={18} />
+                      <FiSave size={15} />
                       <span>{concept ? 'Update Concept' : 'Create Concept'}</span>
                     </>
                   )}
-                </motion.button>
-
-                <motion.button 
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                  type="button" 
-                  onClick={handleClose} 
-                  disabled={loading} 
-                  className="px-6 py-3.5 sm:py-4 bg-gray-100 text-gray-900 rounded-xl hover:bg-gray-200 transition-all duration-200 font-bold disabled:opacity-50 text-sm sm:text-base"
-                >
-                  Cancel
-                </motion.button>
+                </button>
               </div>
             )}
 
-            {/* Keyboard Shortcuts */}
-            <div className="text-xs sm:text-sm text-gray-600 border-t-2 border-gray-100 pt-4 bg-gray-50 -mx-4 sm:-mx-6 px-4 sm:px-6 py-4 rounded-b-2xl">
-              <p className="font-bold mb-2 text-gray-900">⌨️ Keyboard Shortcuts:</p>
-              <div className="flex flex-wrap gap-3 sm:gap-4">
+            <div className="text-xs text-slate-500 border-t border-slate-200/80 bg-slate-50/70 -mx-4 sm:-mx-6 -mb-4 sm:-mb-6 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 font-medium text-slate-600">
+                <FiCommand size={12} className="text-slate-400" />
+                <span>Shortcuts</span>
+              </span>
+              <div className="flex flex-wrap gap-3">
                 <span className="inline-flex items-center gap-1.5">
-                  <kbd className="px-2 py-1 bg-white border border-gray-300 rounded text-xs font-mono">Ctrl/Cmd + S</kbd>
+                  <kbd className="px-1.5 py-0.5 bg-white border border-slate-200 rounded text-[11px] font-mono text-slate-700">
+                    Ctrl/Cmd + S
+                  </kbd>
                   <span>Save</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <kbd className="px-2 py-1 bg-white border border-gray-300 rounded text-xs font-mono">Esc</kbd>
+                  <kbd className="px-1.5 py-0.5 bg-white border border-slate-200 rounded text-[11px] font-mono text-slate-700">
+                    Esc
+                  </kbd>
                   <span>Close</span>
                 </span>
               </div>

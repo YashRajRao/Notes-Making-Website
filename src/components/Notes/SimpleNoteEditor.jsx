@@ -15,6 +15,11 @@ import {
   FiMinimize2,
   FiZap,
   FiRotateCcw,
+  FiFileText,
+  FiImage,
+  FiFile,
+  FiLink,
+  FiInfo,
 } from 'react-icons/fi';
 import toast from 'react-hot-toast';
 import { motion } from 'framer-motion';
@@ -414,31 +419,36 @@ const SimpleNoteEditor = ({
   const tabs = [
     {
       id: 'editor',
-      label: '📝 Editor',
+      label: 'Editor',
+      Icon: FiFileText,
       count: plainText.length > 0 ? 1 : 0,
       showCount: false,
     },
     {
       id: 'images',
-      label: '🖼️ Images',
+      label: 'Images',
+      Icon: FiImage,
       count: images.length,
       showCount: true,
     },
     {
       id: 'files',
-      label: '📁 Files',
+      label: 'Files',
+      Icon: FiFile,
       count: files.length,
       showCount: true,
     },
     {
       id: 'links',
-      label: '🔗 Links',
+      label: 'Links',
+      Icon: FiLink,
       count: links.length,
       showCount: true,
     },
     {
       id: 'code',
-      label: '💻 Code',
+      label: 'Code',
+      Icon: FiCode,
       count: codeSnippets.length,
       showCount: true,
     },
@@ -453,68 +463,72 @@ const SimpleNoteEditor = ({
     <div
       className={
         isExpanded
-          ? 'fixed inset-2 sm:inset-4 z-[60] bg-white rounded-2xl shadow-2xl flex flex-col overflow-hidden border-2 border-gray-300'
-          : 'bg-white rounded-2xl shadow-xl overflow-hidden border-2 border-gray-200'
+          ? 'fixed inset-2 sm:inset-4 z-[60] bg-white rounded-xl shadow-2xl flex flex-col overflow-hidden border border-slate-200'
+          : 'bg-white rounded-xl shadow-xs overflow-hidden border border-slate-200'
       }
     >
-      <div className="px-4 py-2.5 bg-gradient-to-r from-gray-50 to-gray-100 border-b border-gray-200 flex items-center justify-between gap-2">
+      <div className="px-3.5 py-2.5 bg-slate-50/80 border-b border-slate-200/80 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <h3 className="font-bold text-gray-900 text-sm sm:text-base">Content Editor</h3>
+          <h3 className="font-semibold text-slate-900 text-xs sm:text-sm">Content Editor</h3>
           {hasChanges && (
             <motion.span
-              initial={{ scale: 0.8, opacity: 0 }}
+              initial={{ scale: 0.9, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
-              className="px-2 py-0.5 bg-gray-900 text-white rounded-full text-xs font-medium flex items-center gap-1"
+              className="px-2 py-0.5 bg-amber-50 text-amber-700 border border-amber-200/80 rounded-md text-[11px] font-medium flex items-center gap-1"
             >
-              <FiAlertCircle size={12} />
+              <FiAlertCircle size={11} />
               <span className="hidden xs:inline">Unsaved</span>
             </motion.span>
           )}
         </div>
         <div className="flex items-center gap-2">
-          <div className="text-xs text-gray-600">
+          <div className="text-xs text-slate-500">
             {totalItems > 0 ? (
-              <span className="px-2.5 py-0.5 bg-gray-900 text-white rounded-full font-semibold">
+              <span className="px-2 py-0.5 bg-slate-900 text-white rounded-md text-[11px] font-medium tabular-nums">
                 {totalItems} item{totalItems !== 1 ? 's' : ''}
               </span>
             ) : (
-              <span className="text-gray-500">Empty</span>
+              <span className="text-slate-400">Empty</span>
             )}
           </div>
           <button
             type="button"
             onClick={() => setIsExpanded((prev) => !prev)}
-            className="p-1.5 text-gray-600 hover:text-gray-900 hover:bg-gray-200 rounded-lg transition-colors"
+            className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-200/60 rounded-md transition-colors cursor-pointer"
             title={isExpanded ? 'Exit Fullscreen' : 'Expand Editor'}
           >
-            {isExpanded ? <FiMinimize2 size={15} /> : <FiMaximize2 size={15} />}
+            {isExpanded ? <FiMinimize2 size={14} /> : <FiMaximize2 size={14} />}
           </button>
         </div>
       </div>
 
-      <div className="flex border-b border-gray-200 bg-gray-50 overflow-x-auto scrollbar-hide">
-        {tabs.map((tab) => (
-          <button
-            type="button"
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id)}
-            disabled={saving}
-            className={`flex-shrink-0 px-3 sm:px-4 py-2.5 font-semibold transition-all disabled:opacity-50 text-xs sm:text-sm ${
-              activeTab === tab.id
-                ? 'bg-white text-gray-900 border-b-2 border-gray-900'
-                : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
-            }`}
-          >
-            <span className="flex items-center justify-center gap-1.5 whitespace-nowrap">
-              {tab.label}
-              {tab.showCount && tab.count > 0 && (
-                <span className="px-1.5 py-0.5 bg-gray-900 text-white rounded-full text-[11px] font-bold">
-                  {tab.count}
-                </span>
-              )}
-            </span>
-          </button>
-        ))}
+      <div className="flex border-b border-slate-200/80 bg-slate-50/60 overflow-x-auto scrollbar-hide">
+        {tabs.map((tab) => {
+          const TabIcon = tab.Icon;
+          return (
+            <button
+              type="button"
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              disabled={saving}
+              className={`flex-shrink-0 px-3 sm:px-3.5 py-2 font-medium transition-colors disabled:opacity-50 text-xs sm:text-[13px] cursor-pointer ${
+                activeTab === tab.id
+                  ? 'bg-white text-slate-900 border-b-2 border-slate-900'
+                  : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100/70'
+              }`}
+            >
+              <span className="flex items-center justify-center gap-1.5 whitespace-nowrap">
+                <TabIcon size={13} className={activeTab === tab.id ? 'text-slate-900' : 'text-slate-400'} />
+                <span>{tab.label}</span>
+                {tab.showCount && tab.count > 0 && (
+                  <span className="px-1.5 py-0.5 bg-slate-900 text-white rounded text-[10px] font-semibold tabular-nums">
+                    {tab.count}
+                  </span>
+                )}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       <div
@@ -750,15 +764,16 @@ const SimpleNoteEditor = ({
         {activeTab === 'images' && (
           <div>
             <div className="mb-3">
-              <h4 className="font-bold text-gray-900 flex items-center gap-2 text-sm sm:text-base">
-                🖼️ Image Gallery
+              <h4 className="font-semibold text-slate-900 flex items-center gap-2 text-xs sm:text-sm">
+                <FiImage size={14} className="text-slate-500" />
+                <span>Image Gallery</span>
                 {images.length > 0 && (
-                  <span className="text-sm text-gray-600 font-normal">
-                    ({images.length} image{images.length !== 1 ? 's' : ''})
+                  <span className="text-xs text-slate-500 font-normal tabular-nums">
+                    ({images.length})
                   </span>
                 )}
               </h4>
-              <p className="text-xs sm:text-sm text-gray-600 mt-0.5">
+              <p className="text-xs text-slate-500 mt-0.5">
                 Upload images to include in your concept notes
               </p>
             </div>
@@ -769,16 +784,17 @@ const SimpleNoteEditor = ({
         {activeTab === 'files' && (
           <div>
             <div className="mb-3">
-              <h4 className="font-bold text-gray-900 flex items-center gap-2 text-sm sm:text-base">
-                📁 File Attachments
+              <h4 className="font-semibold text-slate-900 flex items-center gap-2 text-xs sm:text-sm">
+                <FiFile size={14} className="text-slate-500" />
+                <span>File Attachments</span>
                 {files.length > 0 && (
-                  <span className="text-sm text-gray-600 font-normal">
-                    ({files.length} file{files.length !== 1 ? 's' : ''})
+                  <span className="text-xs text-slate-500 font-normal tabular-nums">
+                    ({files.length})
                   </span>
                 )}
               </h4>
-              <p className="text-xs sm:text-sm text-gray-600 mt-0.5">
-                Attach PDFs, documents, and other files
+              <p className="text-xs text-slate-500 mt-0.5">
+                Attach PDFs, documents, and reference files
               </p>
             </div>
             <FileUploader files={files} onFilesChange={setFiles} />
@@ -788,15 +804,16 @@ const SimpleNoteEditor = ({
         {activeTab === 'links' && (
           <div>
             <div className="mb-3">
-              <h4 className="font-bold text-gray-900 flex items-center gap-2 text-sm sm:text-base">
-                🔗 Links & References
+              <h4 className="font-semibold text-slate-900 flex items-center gap-2 text-xs sm:text-sm">
+                <FiLink size={14} className="text-slate-500" />
+                <span>Links &amp; References</span>
                 {links.length > 0 && (
-                  <span className="text-sm text-gray-600 font-normal">
-                    ({links.length} link{links.length !== 1 ? 's' : ''})
+                  <span className="text-xs text-slate-500 font-normal tabular-nums">
+                    ({links.length})
                   </span>
                 )}
               </h4>
-              <p className="text-xs sm:text-sm text-gray-600 mt-0.5">
+              <p className="text-xs text-slate-500 mt-0.5">
                 Add useful links and online resources
               </p>
             </div>
@@ -807,15 +824,16 @@ const SimpleNoteEditor = ({
         {activeTab === 'code' && (
           <div>
             <div className="mb-3">
-              <h4 className="font-bold text-gray-900 flex items-center gap-2 text-sm sm:text-base">
-                💻 Code Snippets
+              <h4 className="font-semibold text-slate-900 flex items-center gap-2 text-xs sm:text-sm">
+                <FiCode size={14} className="text-slate-500" />
+                <span>Code Snippets</span>
                 {codeSnippets.length > 0 && (
-                  <span className="text-sm text-gray-600 font-normal">
-                    ({codeSnippets.length} snippet{codeSnippets.length !== 1 ? 's' : ''})
+                  <span className="text-xs text-slate-500 font-normal tabular-nums">
+                    ({codeSnippets.length})
                   </span>
                 )}
               </h4>
-              <p className="text-xs sm:text-sm text-gray-600 mt-0.5">
+              <p className="text-xs text-slate-500 mt-0.5">
                 Save code examples with syntax highlighting
               </p>
             </div>
@@ -827,39 +845,40 @@ const SimpleNoteEditor = ({
         )}
       </div>
 
-      <div className="flex flex-col sm:flex-row gap-2.5 p-3.5 sm:p-4 bg-gray-50 border-t border-gray-200">
-        <button
-          type="button"
-          onClick={handleSave}
-          disabled={saving || !hasAnyContent()}
-          className="flex-1 flex items-center justify-center gap-2 px-5 py-2.5 bg-gray-900 text-white rounded-xl hover:bg-black transition-all font-bold shadow-md disabled:opacity-50 disabled:cursor-not-allowed active:scale-95 text-sm sm:text-base"
-        >
-          {saving ? (
-            <>
-              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white" />
-              <span>Saving...</span>
-            </>
-          ) : (
-            <>
-              <FiSave size={17} />
-              <span>Save Content</span>
-            </>
-          )}
-        </button>
+      <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 p-3 sm:p-3.5 bg-slate-50/80 border-t border-slate-200/80">
         <button
           type="button"
           onClick={handleCancel}
           disabled={saving}
-          className="px-5 py-2.5 bg-gray-200 text-gray-700 rounded-xl hover:bg-gray-300 transition-all font-bold disabled:opacity-50 active:scale-95 text-sm sm:text-base"
+          className="h-9 px-4 bg-white border border-slate-200 text-slate-700 rounded-lg hover:bg-slate-50 transition-colors font-medium disabled:opacity-50 text-xs sm:text-sm cursor-pointer"
         >
           Cancel
+        </button>
+        <button
+          type="button"
+          onClick={handleSave}
+          disabled={saving || !hasAnyContent()}
+          className="flex-1 sm:flex-initial h-9 flex items-center justify-center gap-1.5 px-4 bg-slate-900 text-white rounded-lg hover:bg-slate-800 transition-colors font-medium shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed text-xs sm:text-sm cursor-pointer"
+        >
+          {saving ? (
+            <>
+              <div className="animate-spin rounded-full h-3.5 w-3.5 border-2 border-white/30 border-t-white" />
+              <span>Saving...</span>
+            </>
+          ) : (
+            <>
+              <FiSave size={14} />
+              <span>Save Content</span>
+            </>
+          )}
         </button>
       </div>
 
       {!hasAnyContent() && (
-        <div className="px-3.5 sm:px-4 pb-3.5">
-          <div className="p-3 bg-gray-100 border border-gray-200 rounded-xl text-xs text-gray-700">
-            💡 <strong>Tip:</strong> Write or paste notes in Editor, or attach Images, Files, Links, or Code Snippets above to save.
+        <div className="px-3.5 pb-3.5 bg-slate-50/80">
+          <div className="p-2.5 bg-white border border-slate-200/80 rounded-lg text-xs text-slate-600 flex items-center gap-2">
+            <FiInfo size={13} className="text-slate-400 flex-shrink-0" />
+            <span>Write or paste notes in Editor, or attach Images, Files, Links, or Code Snippets above to save.</span>
           </div>
         </div>
       )}

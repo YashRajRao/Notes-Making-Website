@@ -233,16 +233,14 @@ function AppContent() {
 
   return (
     <ErrorBoundary>
-      <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-gray-100">
+      <div className="min-h-screen bg-[#FAFAFA] text-slate-900">
         <Header />
         
-        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
-          {/* Breadcrumb */}
+        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7">
           {breadcrumbPath.length > 0 && (
             <Breadcrumb path={breadcrumbPath} onNavigate={handleNavigate} />
           )}
 
-          {/* Main Content */}
           <ErrorBoundary>
             {!selectedSubject ? (
               <SubjectsView onSelectSubject={handleSelectSubject} />
@@ -266,20 +264,20 @@ function App() {
           toastOptions={{
             duration: 3000,
             style: {
-              background: '#1f2937',
-              color: '#fff',
-              borderRadius: '12px',
-              padding: '16px',
-              fontSize: '14px',
-              fontWeight: '600',
-              border: '2px solid #374151',
-              boxShadow: '0 10px 25px rgba(0, 0, 0, 0.2)',
+              background: '#0f172a',
+              color: '#f8fafc',
+              borderRadius: '10px',
+              padding: '12px 14px',
+              fontSize: '13px',
+              fontWeight: '500',
+              border: '1px solid #1e293b',
+              boxShadow: '0 8px 24px rgba(15, 23, 42, 0.16)',
             },
             success: {
               duration: 3000,
               style: {
-                background: '#111827',
-                border: '2px solid #10b981',
+                background: '#0f172a',
+                border: '1px solid #334155',
               },
               iconTheme: {
                 primary: '#10b981',
@@ -289,8 +287,8 @@ function App() {
             error: {
               duration: 4000,
               style: {
-                background: '#111827',
-                border: '2px solid #ef4444',
+                background: '#0f172a',
+                border: '1px solid #7f1d1d',
               },
               iconTheme: {
                 primary: '#ef4444',
@@ -299,11 +297,11 @@ function App() {
             },
             loading: {
               style: {
-                background: '#111827',
-                border: '2px solid #6b7280',
+                background: '#0f172a',
+                border: '1px solid #334155',
               },
               iconTheme: {
-                primary: '#6b7280',
+                primary: '#94a3b8',
                 secondary: '#fff',
               },
             },

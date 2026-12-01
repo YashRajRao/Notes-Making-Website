@@ -1268,157 +1268,118 @@ const SubjectForm = ({ subject, onSubmit, onClose, isLoading = false }) => {
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 z-50"
+        className="fixed inset-0 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 z-50"
         onClick={handleClose}
       >
         <motion.div
-          initial={{ opacity: 0, scale: 0.95, y: 20 }}
+          initial={{ opacity: 0, scale: 0.97, y: 12 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.95, y: 20 }}
-          transition={{ type: 'spring', duration: 0.5 }}
-          className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl max-w-full sm:max-w-lg lg:max-w-2xl w-full max-h-[92dvh] sm:max-h-[90vh] overflow-y-auto border border-gray-200"
+          exit={{ opacity: 0, scale: 0.97, y: 12 }}
+          transition={{ duration: 0.18 }}
+          className="bg-white rounded-2xl shadow-xl max-w-full sm:max-w-lg lg:max-w-xl w-full max-h-[92dvh] sm:max-h-[90vh] overflow-y-auto border border-slate-200"
           onClick={(e) => e.stopPropagation()}
         >
-          {/* ============================================ */}
-          {/* HEADER */}
-          {/* ============================================ */}
-          <div className="sticky top-0 z-10 flex justify-between items-center p-4 sm:p-6 lg:p-7 border-b border-gray-200 bg-gradient-to-br from-gray-900 via-gray-800 to-black rounded-t-2xl sm:rounded-t-3xl">
-            <div className="flex items-center gap-3">
-              <div className="bg-white/10 backdrop-blur-sm p-2 sm:p-2.5 rounded-xl border border-white/20">
-                <SelectedIconComponent className="text-white text-xl sm:text-2xl" strokeWidth={2} />
+          <div className="sticky top-0 z-10 flex justify-between items-center px-5 py-4 border-b border-slate-200/80 bg-white rounded-t-2xl">
+            <div className="flex items-center gap-2.5">
+              <div
+                className="w-8 h-8 rounded-lg border border-slate-200/80 flex items-center justify-center"
+                style={{ backgroundColor: `${formData.color || '#0F172A'}14` }}
+              >
+                <SelectedIconComponent
+                  size={16}
+                  style={{ color: formData.color || '#0F172A' }}
+                  strokeWidth={2}
+                />
               </div>
-              <h2 className="text-xl sm:text-2xl lg:text-3xl font-bold text-white">
+              <h2 className="text-base sm:text-lg font-semibold text-slate-900 tracking-tight">
                 {subject ? 'Edit Subject' : 'Create Subject'}
               </h2>
             </div>
-            <motion.button
-              whileHover={{ scale: 1.1, rotate: 90 }}
-              whileTap={{ scale: 0.9 }}
+            <button
               onClick={handleClose}
               disabled={isFormDisabled}
-              className="text-gray-300 hover:text-white transition-all p-2 hover:bg-white/10 rounded-xl disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors disabled:opacity-50 cursor-pointer"
               type="button"
             >
-              <FiX size={24} strokeWidth={2.5} />
-            </motion.button>
+              <FiX size={18} />
+            </button>
           </div>
 
-          {/* ============================================ */}
-          {/* FORM */}
-          {/* ============================================ */}
-          <form onSubmit={handleSubmit} className="p-4 sm:p-6 lg:p-8 space-y-5 sm:space-y-6">
-            
-            {/* ============================================ */}
-            {/* THUMBNAIL IMAGE UPLOAD (Base64 - FREE) */}
-            {/* ============================================ */}
+          <form onSubmit={handleSubmit} className="p-5 space-y-4">
             <div>
-              <label className="block text-xs sm:text-sm font-bold text-gray-900 mb-3 uppercase tracking-wide">
-                Thumbnail Image <span className="text-gray-500 font-normal normal-case">(Optional, max 5MB)</span>
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                Cover thumbnail <span className="text-slate-400 font-normal">(Optional, max 5MB)</span>
               </label>
-              
-              <div className="space-y-3">
+
+              <div className="space-y-2.5">
                 {imagePreview ? (
-                  /* Image Preview */
-                  <div className="relative rounded-xl sm:rounded-2xl overflow-hidden border-2 border-gray-200 group">
+                  <div className="relative rounded-xl overflow-hidden border border-slate-200 group">
                     <img
                       src={imagePreview}
                       alt="Thumbnail preview"
-                      className="w-full h-40 sm:h-48 lg:h-56 object-cover"
+                      className="w-full h-36 sm:h-44 object-cover"
                     />
-                    
-                    {/* Overlay Actions */}
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent sm:bg-black/50 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity flex items-end sm:items-center justify-end sm:justify-center p-3 gap-2 sm:gap-3">
-                      <motion.button
-                        whileHover={{ scale: 1.1 }}
-                        whileTap={{ scale: 0.9 }}
+
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent sm:bg-black/45 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity flex items-end sm:items-center justify-end sm:justify-center p-3 gap-2">
+                      <button
                         type="button"
                         onClick={() => fileInputRef.current?.click()}
                         disabled={uploadingImage}
-                        className="p-3 bg-white rounded-xl text-gray-900 hover:bg-gray-100 transition-colors disabled:opacity-50"
+                        className="p-2.5 bg-white rounded-lg text-slate-900 hover:bg-slate-100 transition-colors disabled:opacity-50 cursor-pointer"
                         title="Replace image"
                       >
-                        <FiUpload size={20} />
-                      </motion.button>
-                      <motion.button
-                        whileHover={{ scale: 1.1 }}
-                        whileTap={{ scale: 0.9 }}
+                        <FiUpload size={16} />
+                      </button>
+                      <button
                         type="button"
                         onClick={handleRemoveImage}
                         disabled={uploadingImage}
-                        className="p-3 bg-red-500 rounded-xl text-white hover:bg-red-600 transition-colors disabled:opacity-50"
+                        className="p-2.5 bg-red-600 rounded-lg text-white hover:bg-red-700 transition-colors disabled:opacity-50 cursor-pointer"
                         title="Remove image"
                       >
-                        <FiTrash2 size={20} />
-                      </motion.button>
+                        <FiTrash2 size={16} />
+                      </button>
                     </div>
 
-                    {/* Upload Progress Overlay */}
                     {uploadingImage && (
-                      <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center gap-3">
-                        <div className="relative w-16 h-16">
-                          <svg className="w-16 h-16 transform -rotate-90">
-                            <circle
-                              cx="32"
-                              cy="32"
-                              r="28"
-                              stroke="rgba(255,255,255,0.2)"
-                              strokeWidth="4"
-                              fill="none"
-                            />
-                            <circle
-                              cx="32"
-                              cy="32"
-                              r="28"
-                              stroke="white"
-                              strokeWidth="4"
-                              fill="none"
-                              strokeDasharray={`${2 * Math.PI * 28}`}
-                              strokeDashoffset={`${2 * Math.PI * 28 * (1 - uploadProgress / 100)}`}
-                              className="transition-all duration-300"
-                            />
-                          </svg>
-                          <div className="absolute inset-0 flex items-center justify-center">
-                            <span className="text-white text-sm font-bold">{uploadProgress}%</span>
-                          </div>
-                        </div>
-                        <span className="text-white text-sm font-medium">Processing...</span>
+                      <div className="absolute inset-0 bg-slate-900/70 flex flex-col items-center justify-center gap-2">
+                        <div className="animate-spin rounded-full h-7 w-7 border-2 border-white/30 border-t-white" />
+                        <span className="text-white text-xs font-medium">
+                          Processing ({uploadProgress}%)...
+                        </span>
                       </div>
                     )}
                   </div>
                 ) : (
-                  /* Upload Button */
-                  <motion.button
-                    whileHover={{ scale: isFormDisabled ? 1 : 1.02 }}
-                    whileTap={{ scale: isFormDisabled ? 1 : 0.98 }}
+                  <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
                     disabled={isFormDisabled}
-                    className="w-full h-40 sm:h-48 lg:h-56 border-2 border-dashed border-gray-300 rounded-xl sm:rounded-2xl flex flex-col items-center justify-center gap-3 bg-gray-50 hover:bg-gray-100 hover:border-gray-400 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="w-full h-32 sm:h-36 border border-dashed border-slate-300 rounded-xl flex flex-col items-center justify-center gap-2 bg-slate-50/70 hover:bg-slate-50 hover:border-slate-400 transition-colors disabled:opacity-50 cursor-pointer"
                   >
                     {uploadingImage ? (
                       <div className="flex flex-col items-center gap-2">
-                        <div className="w-10 h-10 border-4 border-gray-400 border-t-transparent rounded-full animate-spin"></div>
-                        <span className="text-gray-600 text-sm font-medium">Processing...</span>
+                        <div className="w-7 h-7 border-2 border-slate-300 border-t-slate-900 rounded-full animate-spin" />
+                        <span className="text-slate-600 text-xs font-medium">Processing...</span>
                       </div>
                     ) : (
                       <>
-                        <div className="p-4 bg-gray-200 rounded-full">
-                          <FiImage className="text-gray-500" size={32} />
+                        <div className="w-9 h-9 bg-white border border-slate-200 rounded-lg flex items-center justify-center shadow-2xs">
+                          <FiImage className="text-slate-500" size={18} />
                         </div>
                         <div className="text-center px-4">
-                          <p className="text-sm sm:text-base font-semibold text-gray-700">
-                            Click to upload thumbnail
+                          <p className="text-xs sm:text-sm font-medium text-slate-700">
+                            Click to upload cover image
                           </p>
-                          <p className="text-xs sm:text-sm text-gray-500 mt-1">
-                            JPEG, PNG, GIF or WebP (Auto-compressed to ~400KB)
+                          <p className="text-[11px] text-slate-400 mt-0.5">
+                            JPEG, PNG, GIF or WebP (Auto-compressed)
                           </p>
                         </div>
                       </>
                     )}
-                  </motion.button>
+                  </button>
                 )}
 
-                {/* Hidden File Input */}
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -1428,24 +1389,20 @@ const SubjectForm = ({ subject, onSubmit, onClose, isLoading = false }) => {
                   className="hidden"
                 />
 
-                {/* File Info */}
                 {selectedFile && !uploadingImage && (
-                  <div className="flex items-center gap-2 text-xs text-gray-600 bg-green-50 border border-green-200 p-2 rounded-lg">
-                    <FiImage size={14} className="text-green-600" />
-                    <span className="font-medium text-green-700">{selectedFile.name}</span>
-                    <span className="text-green-500">•</span>
-                    <span className="text-green-600">Compressed & Ready ✓</span>
+                  <div className="flex items-center gap-2 text-xs bg-emerald-50 border border-emerald-200/80 px-3 py-2 rounded-lg">
+                    <FiImage size={13} className="text-emerald-600" />
+                    <span className="font-medium text-emerald-800 truncate">{selectedFile.name}</span>
+                    <span className="text-emerald-500">•</span>
+                    <span className="text-emerald-700">Ready</span>
                   </div>
                 )}
               </div>
             </div>
 
-            {/* ============================================ */}
-            {/* TITLE FIELD */}
-            {/* ============================================ */}
             <div>
-              <label className="block text-xs sm:text-sm font-bold text-gray-900 mb-2 uppercase tracking-wide">
-                Title <span className="text-red-600">*</span>
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                Subject title <span className="text-red-500">*</span>
               </label>
               <input
                 type="text"
@@ -1453,120 +1410,98 @@ const SubjectForm = ({ subject, onSubmit, onClose, isLoading = false }) => {
                 onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                 onBlur={() => handleBlur('title')}
                 disabled={isFormDisabled}
-                className={`w-full px-4 py-3 sm:py-3.5 lg:py-4 border-2 rounded-xl sm:rounded-2xl transition-all duration-300 text-sm sm:text-base font-medium ${
+                className={`w-full h-10 px-3 border rounded-lg transition-colors text-sm outline-none shadow-2xs ${
                   errors.title && touched.title
-                    ? 'border-red-500 focus:ring-2 focus:ring-red-500 focus:border-red-500 bg-red-50'
-                    : 'border-gray-200 focus:ring-2 focus:ring-gray-900 focus:border-gray-900 bg-gray-50 hover:bg-white'
-                } disabled:opacity-50 disabled:cursor-not-allowed`}
-                placeholder="e.g., Mathematics, Physics, Web Development"
+                    ? 'border-red-400 focus:ring-2 focus:ring-red-500/15 focus:border-red-500 bg-red-50/40'
+                    : 'border-slate-200 focus:ring-2 focus:ring-slate-900/10 focus:border-slate-900 bg-white'
+                } disabled:opacity-50`}
+                placeholder="e.g., Mathematics, System Design, Web Development"
                 required
                 maxLength={50}
               />
               {errors.title && touched.title && (
-                <motion.p
-                  initial={{ opacity: 0, y: -10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="text-red-600 text-xs sm:text-sm mt-2 font-medium flex items-center gap-1"
-                >
-                  <FiAlertCircle size={14} />
+                <p className="text-red-600 text-xs mt-1.5 font-medium flex items-center gap-1">
+                  <FiAlertCircle size={13} />
                   {errors.title}
-                </motion.p>
+                </p>
               )}
-              <p className="text-xs text-gray-500 mt-1.5">
+              <p className="text-[11px] text-slate-400 mt-1 tabular-nums">
                 {formData.title.length}/50 characters
               </p>
             </div>
 
-            {/* ============================================ */}
-            {/* DESCRIPTION FIELD */}
-            {/* ============================================ */}
             <div>
-              <label className="block text-xs sm:text-sm font-bold text-gray-900 mb-2 uppercase tracking-wide">
-                Description <span className="text-gray-500 font-normal normal-case">(Optional)</span>
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                Description <span className="text-slate-400 font-normal">(Optional)</span>
               </label>
               <textarea
                 value={formData.description}
                 onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                 onBlur={() => handleBlur('description')}
                 disabled={isFormDisabled}
-                rows="3"
-                className={`w-full px-4 py-3 sm:py-3.5 border-2 rounded-xl sm:rounded-2xl transition-all duration-300 text-sm sm:text-base resize-none font-medium ${
+                rows="2"
+                className={`w-full px-3 py-2.5 border rounded-lg transition-colors text-sm resize-none outline-none shadow-2xs ${
                   errors.description && touched.description
-                    ? 'border-red-500 focus:ring-2 focus:ring-red-500 focus:border-red-500 bg-red-50'
-                    : 'border-gray-200 focus:ring-2 focus:ring-gray-900 focus:border-gray-900 bg-gray-50 hover:bg-white'
-                } disabled:opacity-50 disabled:cursor-not-allowed`}
+                    ? 'border-red-400 focus:ring-2 focus:ring-red-500/15 focus:border-red-500 bg-red-50/40'
+                    : 'border-slate-200 focus:ring-2 focus:ring-slate-900/10 focus:border-slate-900 bg-white'
+                } disabled:opacity-50`}
                 placeholder="Brief description about this subject..."
                 maxLength={200}
               />
               {errors.description && touched.description && (
-                <motion.p
-                  initial={{ opacity: 0, y: -10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="text-red-600 text-xs sm:text-sm mt-2 font-medium flex items-center gap-1"
-                >
-                  <FiAlertCircle size={14} />
+                <p className="text-red-600 text-xs mt-1.5 font-medium flex items-center gap-1">
+                  <FiAlertCircle size={13} />
                   {errors.description}
-                </motion.p>
+                </p>
               )}
-              <p className="text-xs text-gray-500 mt-1.5">
+              <p className="text-[11px] text-slate-400 mt-1 tabular-nums">
                 {formData.description?.length || 0}/200 characters
               </p>
             </div>
 
-            {/* ============================================ */}
-            {/* ICON SELECTION */}
-            {/* ============================================ */}
             <div>
-              <label className="block text-xs sm:text-sm font-bold text-gray-900 mb-3 uppercase tracking-wide">
+              <label className="block text-xs font-medium text-slate-700 mb-2">
                 Icon
               </label>
-              <div className="grid grid-cols-5 sm:grid-cols-7 lg:grid-cols-9 gap-2 sm:gap-3">
+              <div className="grid grid-cols-6 sm:grid-cols-9 gap-1.5">
                 {iconOptions.map((iconOption) => {
                   const IconComponent = iconOption.component;
                   return (
-                    <motion.button
+                    <button
                       key={iconOption.name}
                       type="button"
                       onClick={() => setFormData({ ...formData, icon: iconOption.name })}
                       disabled={isFormDisabled}
-                      whileHover={{ scale: isFormDisabled ? 1 : 1.1 }}
-                      whileTap={{ scale: isFormDisabled ? 1 : 0.95 }}
-                      className={`p-3 sm:p-4 rounded-xl sm:rounded-2xl transition-all duration-300 border-2 disabled:opacity-50 disabled:cursor-not-allowed ${
+                      className={`h-9 rounded-lg transition-colors border flex items-center justify-center disabled:opacity-50 cursor-pointer ${
                         formData.icon === iconOption.name
-                          ? 'bg-gradient-to-br from-gray-900 to-black text-white border-gray-900 shadow-lg'
-                          : 'bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100 hover:border-gray-300 hover:text-gray-900'
+                          ? 'bg-slate-900 text-white border-slate-900 shadow-2xs'
+                          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900'
                       }`}
                       title={iconOption.label}
                     >
-                      <IconComponent className="w-5 h-5 sm:w-6 sm:h-6 mx-auto" strokeWidth={2} />
-                    </motion.button>
+                      <IconComponent className="w-4 h-4" strokeWidth={1.8} />
+                    </button>
                   );
                 })}
               </div>
             </div>
 
-            {/* ============================================ */}
-            {/* COLOR THEME */}
-            {/* ============================================ */}
             <div>
-              <label className="block text-xs sm:text-sm font-bold text-gray-900 mb-3 uppercase tracking-wide">
-                Color Theme
+              <label className="block text-xs font-medium text-slate-700 mb-2">
+                Accent color
               </label>
-              
-              {/* Color Presets */}
-              <div className="grid grid-cols-5 sm:grid-cols-10 gap-2 sm:gap-2.5 mb-4">
+
+              <div className="grid grid-cols-5 sm:grid-cols-10 gap-2 mb-3">
                 {colorPresets.map((color) => (
-                  <motion.button
+                  <button
                     key={color}
                     type="button"
                     onClick={() => setFormData({ ...formData, color })}
                     disabled={isFormDisabled}
-                    whileHover={{ scale: isFormDisabled ? 1 : 1.15 }}
-                    whileTap={{ scale: isFormDisabled ? 1 : 0.95 }}
-                    className={`w-full aspect-square rounded-lg sm:rounded-xl border-2 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed shadow-sm hover:shadow-md ${
+                    className={`w-full aspect-square rounded-lg border transition-all disabled:opacity-50 cursor-pointer ${
                       formData.color === color
-                        ? 'border-gray-900 ring-2 ring-gray-900 ring-offset-2'
-                        : 'border-white hover:border-gray-300'
+                        ? 'border-slate-900 ring-2 ring-slate-900/20 ring-offset-1 scale-105'
+                        : 'border-slate-200 hover:border-slate-400'
                     }`}
                     style={{ backgroundColor: color }}
                     title={color}
@@ -1574,31 +1509,30 @@ const SubjectForm = ({ subject, onSubmit, onClose, isLoading = false }) => {
                 ))}
               </div>
 
-              {/* Custom Color Picker */}
-              <div className="space-y-3">
+              <div className="space-y-2.5">
                 <button
                   type="button"
                   onClick={() => setShowColorPicker(!showColorPicker)}
                   disabled={isFormDisabled}
-                  className="w-full flex items-center gap-3 sm:gap-4 p-3 sm:p-4 bg-gray-50 hover:bg-gray-100 border-2 border-gray-200 hover:border-gray-300 rounded-xl sm:rounded-2xl transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full flex items-center gap-3 px-3 py-2.5 bg-slate-50 hover:bg-slate-100/80 border border-slate-200 rounded-lg transition-colors disabled:opacity-50 cursor-pointer"
                 >
                   <div
-                    className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl border-2 border-white shadow-lg flex-shrink-0"
+                    className="w-7 h-7 rounded-md border border-slate-200 shadow-2xs flex-shrink-0"
                     style={{ backgroundColor: formData.color }}
                   />
                   <div className="flex-1 text-left">
-                    <p className="text-xs sm:text-sm text-gray-900 font-bold">
-                      {showColorPicker ? 'Hide' : 'Show'} Custom Color Picker
+                    <p className="text-xs text-slate-800 font-medium">
+                      {showColorPicker ? 'Hide' : 'Custom'} color picker
                     </p>
-                    <p className="text-xs sm:text-sm text-gray-600 font-mono font-semibold mt-0.5">
+                    <p className="text-[11px] text-slate-500 font-mono">
                       {formData.color}
                     </p>
                   </div>
                   <motion.div
                     animate={{ rotate: showColorPicker ? 180 : 0 }}
-                    transition={{ duration: 0.3 }}
+                    transition={{ duration: 0.15 }}
                   >
-                    <FiChevronDown className="text-gray-600" size={20} />
+                    <FiChevronDown className="text-slate-400" size={16} />
                   </motion.div>
                 </button>
 
@@ -1608,14 +1542,14 @@ const SubjectForm = ({ subject, onSubmit, onClose, isLoading = false }) => {
                       initial={{ opacity: 0, height: 0 }}
                       animate={{ opacity: 1, height: 'auto' }}
                       exit={{ opacity: 0, height: 0 }}
-                      transition={{ duration: 0.3 }}
+                      transition={{ duration: 0.2 }}
                       className="overflow-hidden"
                     >
-                      <div className="p-4 bg-gray-50 rounded-xl sm:rounded-2xl border-2 border-gray-200">
+                      <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
                         <HexColorPicker
                           color={formData.color}
                           onChange={(color) => setFormData({ ...formData, color })}
-                          className="mx-auto w-full max-w-[280px]"
+                          className="mx-auto w-full max-w-[240px]"
                         />
                       </div>
                     </motion.div>
@@ -1624,48 +1558,35 @@ const SubjectForm = ({ subject, onSubmit, onClose, isLoading = false }) => {
               </div>
             </div>
 
-            {/* ============================================ */}
-            {/* ACTION BUTTONS */}
-            {/* ============================================ */}
-            <div className="flex flex-col sm:flex-row gap-3 pt-4 sm:pt-6 border-t border-gray-200">
-              <motion.button
-                whileHover={{ scale: isFormDisabled ? 1 : 1.02 }}
-                whileTap={{ scale: isFormDisabled ? 1 : 0.98 }}
+            <div className="flex flex-col-reverse sm:flex-row justify-end gap-2.5 pt-4 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={handleClose}
+                disabled={isFormDisabled}
+                className="h-9 sm:h-10 px-4 bg-white border border-slate-200 text-slate-700 rounded-lg hover:bg-slate-50 transition-colors text-xs sm:text-sm font-medium disabled:opacity-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+
+              <button
                 type="submit"
                 disabled={isFormDisabled}
-                className="flex-1 px-6 py-3 sm:py-3.5 lg:py-4 bg-gradient-to-r from-gray-900 via-gray-800 to-black text-white rounded-xl sm:rounded-2xl hover:from-black hover:via-gray-900 hover:to-gray-800 transition-all duration-300 font-bold shadow-lg hover:shadow-2xl disabled:opacity-50 disabled:cursor-not-allowed text-sm sm:text-base flex items-center justify-center gap-2"
+                className="flex-1 sm:flex-initial h-9 sm:h-10 px-5 bg-slate-900 text-white rounded-lg hover:bg-slate-800 transition-colors text-xs sm:text-sm font-medium shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer"
               >
                 {isLoading ? (
                   <>
-                    <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                    </svg>
+                    <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                     <span>{subject ? 'Updating...' : 'Creating...'}</span>
                   </>
                 ) : uploadingImage ? (
                   <>
-                    <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                    </svg>
-                    <span>Processing Image...</span>
+                    <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                    <span>Processing image...</span>
                   </>
                 ) : (
                   <span>{subject ? 'Update Subject' : 'Create Subject'}</span>
                 )}
-              </motion.button>
-              
-              <motion.button
-                whileHover={{ scale: isFormDisabled ? 1 : 1.02 }}
-                whileTap={{ scale: isFormDisabled ? 1 : 0.98 }}
-                type="button"
-                onClick={handleClose}
-                disabled={isFormDisabled}
-                className="px-6 py-3 sm:py-3.5 lg:py-4 bg-gray-200 text-gray-900 rounded-xl sm:rounded-2xl hover:bg-gray-300 transition-all duration-300 font-bold disabled:opacity-50 disabled:cursor-not-allowed text-sm sm:text-base"
-              >
-                Cancel
-              </motion.button>
+              </button>
             </div>
           </form>
         </motion.div>

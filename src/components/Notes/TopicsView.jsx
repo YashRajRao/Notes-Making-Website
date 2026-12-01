@@ -1317,167 +1317,135 @@ const TopicsView = ({ subject, onBack }) => {
   // ============================================
   if (topicsError) {
     return (
-      <div className="flex items-center justify-center min-h-[60vh] p-4">
-        <motion.div 
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="text-center max-w-md w-full"
-        >
-          <div className="w-16 h-16 sm:w-20 sm:h-20 mx-auto mb-4 sm:mb-6 rounded-full bg-red-50 flex items-center justify-center">
-            <FiAlertCircle className="text-red-600" size={28} />
+      <div className="flex items-center justify-center min-h-[55vh] p-4">
+        <div className="text-center max-w-md w-full bg-white rounded-xl border border-slate-200 p-6 shadow-xs">
+          <div className="w-11 h-11 mx-auto mb-3.5 rounded-lg bg-red-50 border border-red-100 flex items-center justify-center">
+            <FiAlertCircle className="text-red-600" size={20} />
           </div>
-          <h3 className="text-lg sm:text-xl font-bold text-gray-900 mb-2">Failed to Load Topics</h3>
-          <p className="text-sm sm:text-base text-gray-600 mb-4 sm:mb-6 px-4">{topicsError}</p>
-          <div className="flex flex-col sm:flex-row gap-3 justify-center px-4">
+          <h3 className="text-base font-semibold text-slate-900 mb-1.5">Failed to load topics</h3>
+          <p className="text-xs sm:text-sm text-slate-500 mb-5">{topicsError}</p>
+          <div className="flex flex-col sm:flex-row gap-2.5 justify-center">
             <button
               onClick={() => window.location.reload()}
-              className="w-full sm:w-auto px-6 py-3 bg-gray-900 text-white rounded-xl hover:bg-black transition-all font-bold shadow-lg active:scale-95"
+              className="h-9 px-4 bg-slate-900 text-white rounded-lg hover:bg-slate-800 transition-colors text-xs sm:text-sm font-medium cursor-pointer"
             >
               Retry
             </button>
             <button
               onClick={handleBack}
-              className="w-full sm:w-auto px-6 py-3 bg-gray-200 text-gray-700 rounded-xl hover:bg-gray-300 transition-all font-bold active:scale-95"
+              className="h-9 px-4 bg-white border border-slate-200 text-slate-700 rounded-lg hover:bg-slate-50 transition-colors text-xs sm:text-sm font-medium cursor-pointer"
             >
-              Go Back
+              Go back
             </button>
           </div>
-        </motion.div>
+        </div>
       </div>
     );
   }
 
-  // ============================================
-  // MAIN RENDER
-  // ============================================
   return (
-    <div className="w-full max-w-7xl mx-auto px-3 sm:px-4 md:px-6 lg:px-8 py-4 sm:py-6 lg:py-8 space-y-4 sm:space-y-6">
-      
-      {/* ============================================ */}
-      {/* HEADER SECTION WITH THUMBNAIL/ICON */}
-      {/* ============================================ */}
-      <div className="flex flex-col sm:flex-row items-start gap-3 sm:gap-4">
-        
-        {/* Back Button */}
-        <button
-          onClick={handleBack}
-          className="w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-xl transition-all disabled:opacity-50 active:scale-95 flex-shrink-0"
-          disabled={isLoading}
-          title="Go back to subjects"
-          aria-label="Go back to subjects"
-        >
-          <FiArrowLeft size={20} className="sm:w-6 sm:h-6" />
-        </button>
-        
-        {/* Subject Info with Thumbnail/Icon */}
-        <div className="flex-1 min-w-0 w-full sm:w-auto">
-          <div className="flex items-start gap-3 sm:gap-4 mb-2 sm:mb-3">
-            
-            {/* ✅ SUBJECT THUMBNAIL OR ICON */}
+    <div className="w-full space-y-4 sm:space-y-5">
+      <div className="bg-white rounded-xl border border-slate-200/80 shadow-2xs overflow-hidden">
+        <div
+          className="h-1 w-full"
+          style={{ backgroundColor: currentSubject.color || '#0F172A' }}
+        />
+        <div className="p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3 sm:gap-3.5 flex-1 min-w-0 w-full">
+            <button
+              onClick={handleBack}
+              className="w-8 h-8 mt-0.5 flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100 border border-slate-200/80 rounded-lg transition-colors disabled:opacity-50 flex-shrink-0 cursor-pointer"
+              disabled={isLoading}
+              title="Back to subjects"
+              aria-label="Back to subjects"
+            >
+              <FiArrowLeft size={16} />
+            </button>
+
             <div className="flex-shrink-0">
               {hasThumbnail ? (
-                // Show Thumbnail Image
-                <motion.div
-                  whileHover={{ scale: 1.05 }}
-                  className="relative"
-                >
-                  <img
-                    src={currentSubject.thumbnailUrl}
-                    alt={currentSubject.title}
-                    className="w-16 h-16 sm:w-20 sm:h-20 md:w-24 md:h-24 rounded-2xl object-cover shadow-lg border-2 border-gray-200"
-                    onError={() => setImageError(true)}
-                  />
-                  {/* Overlay with subject color */}
-                  <div 
-                    className="absolute inset-0 rounded-2xl border-4 opacity-30"
-                    style={{ borderColor: currentSubject.color || '#1F2937' }}
-                  />
-                </motion.div>
+                <img
+                  src={currentSubject.thumbnailUrl}
+                  alt={currentSubject.title}
+                  className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl object-cover border border-slate-200 shadow-2xs"
+                  onError={() => setImageError(true)}
+                />
               ) : (
-                // Show Icon Component
-                <motion.div
-                  whileHover={{ scale: 1.05, rotate: 5 }}
-                  className="w-16 h-16 sm:w-20 sm:h-20 md:w-24 md:h-24 rounded-2xl shadow-lg flex items-center justify-center"
-                  style={{ 
-                    background: `linear-gradient(135deg, ${currentSubject.color || '#1F2937'}, ${currentSubject.color || '#1F2937'}dd)` 
+                <div
+                  className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl border border-slate-200/80 flex items-center justify-center"
+                  style={{
+                    backgroundColor: `${currentSubject.color || '#0F172A'}12`,
                   }}
                 >
-                  <IconComponent 
-                    className="text-white" 
-                    size={32} 
-                    strokeWidth={1.5}
+                  <IconComponent
+                    style={{ color: currentSubject.color || '#0F172A' }}
+                    size={24}
+                    strokeWidth={1.8}
                   />
-                </motion.div>
+                </div>
               )}
             </div>
 
-            {/* Title and Description */}
             <div className="flex-1 min-w-0">
-              <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-gray-900 break-words leading-tight mb-1">
+              <h1 className="text-lg sm:text-xl font-semibold text-slate-900 tracking-tight break-words leading-snug">
                 {currentSubject.title}
               </h1>
               {currentSubject.description && (
-                <p className="text-xs sm:text-sm md:text-base text-gray-600 mt-1 break-words line-clamp-2">
+                <p className="text-xs sm:text-sm text-slate-500 mt-0.5 break-words line-clamp-2">
                   {currentSubject.description}
                 </p>
               )}
-            </div>
-          </div>
-          
-          {/* Statistics */}
-          <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
-            <div className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1 sm:py-1.5 bg-gradient-to-r from-blue-50 to-blue-100 text-blue-700 rounded-lg font-bold border border-blue-200">
-              <FiBook size={14} className="flex-shrink-0" />
-              <span>{topics.length} Topic{topics.length !== 1 ? 's' : ''}</span>
-            </div>
-            
-            <div className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1 sm:py-1.5 bg-gradient-to-r from-purple-50 to-purple-100 text-purple-700 rounded-lg font-bold border border-purple-200">
-              <FiLayers size={14} className="flex-shrink-0" />
-              <span>{currentSubject.statistics?.totalConcepts || 0} Concept{currentSubject.statistics?.totalConcepts !== 1 ? 's' : ''}</span>
-            </div>
-            
-            {completedTopicsCount > 0 && (
-              <div className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1 sm:py-1.5 bg-gradient-to-r from-emerald-500 to-emerald-600 text-white rounded-lg font-bold shadow-md">
-                <FiCheckCircle size={14} className="flex-shrink-0" />
-                <span>{completedTopicsCount} Done</span>
+
+              <div className="flex flex-wrap items-center gap-1.5 mt-2.5 text-xs">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-slate-50 text-slate-700 rounded-md font-medium border border-slate-200/80 tabular-nums">
+                  <FiBook size={12} className="text-slate-400" />
+                  <span>{topics.length} Topic{topics.length !== 1 ? 's' : ''}</span>
+                </span>
+
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-slate-50 text-slate-700 rounded-md font-medium border border-slate-200/80 tabular-nums">
+                  <FiLayers size={12} className="text-slate-400" />
+                  <span>{currentSubject.statistics?.totalConcepts || 0} Concept{currentSubject.statistics?.totalConcepts !== 1 ? 's' : ''}</span>
+                </span>
+
+                {completedTopicsCount > 0 && (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-50 text-emerald-700 rounded-md font-medium border border-emerald-200/80 tabular-nums">
+                    <FiCheckCircle size={12} className="text-emerald-600" />
+                    <span>{completedTopicsCount} Done</span>
+                  </span>
+                )}
+
+                {currentUser && (
+                  <button
+                    onClick={handleFixConcepts}
+                    disabled={isFixing || !currentUser}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 border border-slate-200 rounded-md transition-colors font-medium disabled:opacity-50 cursor-pointer"
+                    title="Repair missing topic references on concepts"
+                    aria-label="Sync concept references"
+                  >
+                    <FiTool size={11} className="flex-shrink-0 text-slate-400" />
+                    <span>{isFixing ? 'Syncing...' : 'Sync'}</span>
+                  </button>
+                )}
               </div>
-            )}
-            
-            {/* Fix Concepts Utility */}
-            {currentUser && (
-              <button
-                onClick={handleFixConcepts}
-                disabled={isFixing || !currentUser}
-                className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1 sm:py-1.5 bg-gray-700 text-white rounded-lg hover:bg-gray-900 transition-all font-bold disabled:opacity-50 disabled:cursor-not-allowed active:scale-95 shadow-md"
-                title="Fix concepts missing topicId"
-                aria-label="Fix concepts"
-              >
-                <FiTool size={14} className="flex-shrink-0" />
-                <span className="hidden xs:inline">{isFixing ? 'Fixing...' : 'Fix'}</span>
-              </button>
-            )}
+            </div>
           </div>
+
+          <button
+            onClick={() => {
+              setEditingItem(null);
+              setShowTopicForm(true);
+            }}
+            className="w-full sm:w-auto flex items-center justify-center gap-1.5 h-9 sm:h-10 px-4 bg-slate-900 text-white rounded-lg hover:bg-slate-800 transition-colors shadow-2xs font-medium text-xs sm:text-sm disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0 cursor-pointer"
+            disabled={isLoading}
+            title="Create new topic"
+            aria-label="Create new topic"
+          >
+            <FiPlus size={16} strokeWidth={2.2} />
+            <span>New Topic</span>
+          </button>
         </div>
-        
-        {/* New Topic Button */}
-        <button
-          onClick={() => {
-            setEditingItem(null);
-            setShowTopicForm(true);
-          }}
-          className="w-full sm:w-auto flex items-center justify-center gap-2 px-4 sm:px-5 lg:px-6 py-2.5 sm:py-3 bg-gray-900 text-white rounded-xl hover:bg-black transition-all shadow-lg hover:shadow-xl font-bold disabled:opacity-50 disabled:cursor-not-allowed active:scale-95"
-          disabled={isLoading}
-          title="Create new topic"
-          aria-label="Create new topic"
-        >
-          <FiPlus size={18} className="sm:w-5 sm:h-5 flex-shrink-0" />
-          <span>New Topic</span>
-        </button>
       </div>
 
-      {/* ============================================ */}
-      {/* SEARCH BAR */}
-      {/* ============================================ */}
       {topics.length > 0 && (
         <TopicSearch
           searchTerm={searchTerm}
@@ -1487,34 +1455,25 @@ const TopicsView = ({ subject, onBack }) => {
         />
       )}
 
-      {/* ============================================ */}
-      {/* LOADING STATE */}
-      {/* ============================================ */}
       {topicsLoading ? (
-        <div className="flex justify-center py-12 sm:py-16 lg:py-20">
+        <div className="flex justify-center py-14">
           <div className="text-center">
-            <div className="animate-spin rounded-full h-12 w-12 sm:h-16 sm:h-16 border-b-2 border-gray-900 mx-auto mb-4"></div>
-            <p className="text-sm sm:text-base text-gray-600 font-medium">Loading topics...</p>
+            <div className="animate-spin rounded-full h-7 w-7 border-2 border-slate-200 border-t-slate-900 mx-auto mb-2.5" />
+            <p className="text-xs sm:text-sm text-slate-500 font-medium">Loading topics...</p>
           </div>
         </div>
       ) : filteredTopics.length === 0 ? (
-        
-   
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="text-center py-12 sm:py-16 lg:py-20 bg-white rounded-xl sm:rounded-2xl shadow-lg border-2 border-gray-200"
-        >
-          <div className="w-16 h-16 sm:w-20 sm:h-20 mx-auto mb-4 sm:mb-6 rounded-full bg-gray-100 flex items-center justify-center">
-            <FiBook className="text-gray-400" size={28} />
+        <div className="text-center py-14 sm:py-16 bg-white rounded-xl border border-slate-200/80 shadow-2xs">
+          <div className="w-12 h-12 mx-auto mb-3.5 rounded-xl bg-slate-100 border border-slate-200/70 flex items-center justify-center">
+            <FiBook className="text-slate-500" size={20} />
           </div>
-          <h3 className="text-lg sm:text-xl lg:text-2xl font-bold text-gray-900 mb-2 px-4">
-            {topics.length === 0 ? 'No topics yet' : 'No topics found'}
+          <h3 className="text-base sm:text-lg font-semibold text-slate-900 mb-1 px-4">
+            {topics.length === 0 ? 'No topics created yet' : 'No matching topics'}
           </h3>
-          <p className="text-sm sm:text-base text-gray-600 mb-4 sm:mb-6 max-w-md mx-auto px-4">
+          <p className="text-xs sm:text-sm text-slate-500 mb-5 max-w-sm mx-auto px-4">
             {topics.length === 0
-              ? 'Create your first topic to organize your notes and concepts'
-              : `No topics match "${searchTerm}". Try a different search.`}
+              ? 'Create your first topic to organize structured concepts, notes, code, and files.'
+              : `No topics match "${searchTerm}". Try adjusting your search query.`}
           </p>
           {topics.length === 0 && (
             <button
@@ -1522,27 +1481,24 @@ const TopicsView = ({ subject, onBack }) => {
                 setEditingItem(null);
                 setShowTopicForm(true);
               }}
-              className="px-5 sm:px-6 lg:px-8 py-2.5 sm:py-3 bg-gray-900 text-white rounded-xl hover:bg-black transition-all font-bold shadow-lg disabled:opacity-50 active:scale-95"
+              className="h-9 px-4 bg-slate-900 text-white rounded-lg hover:bg-slate-800 transition-colors text-xs sm:text-sm font-medium shadow-2xs disabled:opacity-50 cursor-pointer"
               disabled={isLoading}
             >
               Create First Topic
             </button>
           )}
-        </motion.div>
+        </div>
       ) : (
         <>
-          {/* ============================================ */}
-          {/* TOPICS LIST (PAGINATED) */}
-          {/* ============================================ */}
-          <motion.div layout className="space-y-3 sm:space-y-4">
+          <motion.div layout className="space-y-3">
             <AnimatePresence mode="popLayout">
               {paginatedTopics.map((topic) => (
                 <motion.div
                   key={topic.id}
-                  initial={{ opacity: 0, y: 20 }}
+                  initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -20 }}
-                  transition={{ duration: 0.2 }}
+                  exit={{ opacity: 0, y: -10 }}
+                  transition={{ duration: 0.18 }}
                   layout
                 >
                   <TopicCard
@@ -1563,8 +1519,6 @@ const TopicsView = ({ subject, onBack }) => {
             </AnimatePresence>
           </motion.div>
 
-       
-       
           {filteredTopics.length > ITEMS_PER_PAGE && (
             <Pagination
               currentPage={currentPage}
@@ -1579,11 +1533,11 @@ const TopicsView = ({ subject, onBack }) => {
       )}
 
       {(deletingItem || updatingStatus) && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-40 p-4">
-          <div className="bg-white rounded-xl sm:rounded-2xl p-6 sm:p-8 shadow-2xl max-w-sm w-full">
-            <div className="animate-spin rounded-full h-12 w-12 sm:h-16 sm:w-16 border-b-2 border-gray-900 mx-auto mb-4"></div>
-            <p className="text-sm sm:text-base text-gray-900 font-bold text-center">
-              {deletingItem ? 'Deleting...' : 'Updating...'}
+        <div className="fixed inset-0 bg-slate-900/35 backdrop-blur-xs flex items-center justify-center z-40 p-4">
+          <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-xl max-w-xs w-full text-center">
+            <div className="animate-spin rounded-full h-7 w-7 border-2 border-slate-200 border-t-slate-900 mx-auto mb-3" />
+            <p className="text-xs sm:text-sm text-slate-900 font-medium">
+              {deletingItem ? 'Deleting item...' : 'Updating status...'}
             </p>
           </div>
         </div>

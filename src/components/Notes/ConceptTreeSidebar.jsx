@@ -1,17 +1,16 @@
-
 import { useMemo, useState, useEffect } from 'react';
-import { FiX, FiChevronLeft, FiLayers, FiSearch } from 'react-icons/fi';
+import { FiX, FiChevronLeft, FiLayers, FiSearch, FiBookOpen, FiNavigation } from 'react-icons/fi';
 import { motion, AnimatePresence } from 'framer-motion';
 import ConceptTreeNode from './ConceptTreeNode';
 
-const ConceptTreeSidebar = ({ 
-  concepts, 
-  topicTitle, 
-  activeConceptId, 
-  onConceptSelect, 
-  isVisible, 
+const ConceptTreeSidebar = ({
+  concepts,
+  topicTitle,
+  activeConceptId,
+  onConceptSelect,
+  isVisible,
   onToggle,
-  isMobile 
+  isMobile,
 }) => {
   const [treeSearch, setTreeSearch] = useState('');
 
@@ -31,37 +30,35 @@ const ConceptTreeSidebar = ({
 
     const getConceptPath = (conceptId) => {
       const path = [];
-      let current = concepts.find(c => c.id === conceptId);
-      
+      let current = concepts.find((c) => c.id === conceptId);
+
       while (current) {
         path.unshift(current.title);
         if (current.parentType === 'topic') break;
-        current = concepts.find(c => c.id === current.parentId);
+        current = concepts.find((c) => c.id === current.parentId);
       }
-      
+
       return path;
     };
 
     const search = treeSearch.toLowerCase();
-    const matches = concepts.filter(c => 
-      c.title.toLowerCase().includes(search)
-    ).map(concept => ({
-      ...concept,
-      path: getConceptPath(concept.id)
-    }));
-
-    return matches;
+    return concepts
+      .filter((c) => c.title.toLowerCase().includes(search))
+      .map((concept) => ({
+        ...concept,
+        path: getConceptPath(concept.id),
+      }));
   }, [concepts, treeSearch]);
 
   const conceptTree = useMemo(() => {
     if (!concepts || concepts.length === 0) return [];
 
-    const topicId = concepts.find(c => c.parentType === 'topic')?.parentId;
+    const topicId = concepts.find((c) => c.parentType === 'topic')?.parentId;
     if (!topicId) return [];
 
     const buildTree = (parentId, parentType, level) => {
       const children = concepts
-        .filter(c => {
+        .filter((c) => {
           if (parentType === 'topic') {
             return c.parentType === 'topic' && c.parentId === parentId;
           }
@@ -69,9 +66,9 @@ const ConceptTreeSidebar = ({
         })
         .sort((a, b) => (a.createdAt?.seconds || 0) - (b.createdAt?.seconds || 0));
 
-      return children.map(concept => {
+      return children.map((concept) => {
         const nestedChildren = buildTree(concept.id, 'concept', level + 1);
-        
+
         return (
           <ConceptTreeNode
             key={concept.id}
@@ -109,7 +106,7 @@ const ConceptTreeSidebar = ({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onToggle}
-            className="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 lg:hidden"
+            className="fixed inset-0 bg-slate-900/45 backdrop-blur-xs z-40 lg:hidden"
           />
         )}
       </AnimatePresence>
@@ -117,79 +114,67 @@ const ConceptTreeSidebar = ({
       <motion.aside
         initial={false}
         animate={
-          isVisible 
-            ? isMobile 
-              ? { x: 0 } 
-              : { width: 300, opacity: 1 }
-            : isMobile 
-              ? { x: -320 } 
-              : { width: 0, opacity: 0 }
+          isVisible
+            ? isMobile
+              ? { x: 0 }
+              : { width: 272, opacity: 1 }
+            : isMobile
+            ? { x: -300 }
+            : { width: 0, opacity: 0 }
         }
-        transition={{ type: "spring", damping: 25, stiffness: 200 }}
-        className={`
-          ${isMobile 
-            ? 'fixed left-0 top-0 bottom-0 w-[85vw] max-w-[300px] z-50' 
+        transition={{ type: 'spring', damping: 28, stiffness: 240 }}
+        className={`${
+          isMobile
+            ? 'fixed left-0 top-0 bottom-0 w-[85vw] max-w-[280px] z-50 shadow-xl'
             : 'relative flex-shrink-0'
-          }
-          bg-white border-r-2 border-gray-200 flex flex-col shadow-2xl
-          ${!isVisible ? 'hidden' : ''}
-        `}
+        } bg-white border-r border-slate-200/80 flex flex-col ${!isVisible ? 'hidden' : ''}`}
       >
-        <div className="flex-shrink-0 p-3 sm:p-4 border-b-2 border-gray-200 bg-gradient-to-r from-gray-50 to-white">
-          <div className="flex items-start justify-between gap-2 mb-3">
+        <div className="flex-shrink-0 p-3 border-b border-slate-200/80 bg-white">
+          <div className="flex items-start justify-between gap-2 mb-2.5">
             <div className="flex-1 min-w-0">
-              <h3 className="text-sm sm:text-base font-bold text-gray-900 mb-1 truncate leading-tight">
-                📚 {topicTitle}
-              </h3>
-              <p className="text-[10px] sm:text-xs text-gray-600 font-medium flex items-center gap-1.5">
-                <FiLayers size={12} className="flex-shrink-0" />
+              <div className="flex items-center gap-1.5 mb-0.5">
+                <FiBookOpen size={13} className="text-slate-400 flex-shrink-0" />
+                <h3 className="text-xs sm:text-[13px] font-semibold text-slate-900 truncate leading-tight">
+                  {topicTitle}
+                </h3>
+              </div>
+              <p className="text-[11px] text-slate-500 flex items-center gap-1 tabular-nums">
+                <FiLayers size={11} className="flex-shrink-0 text-slate-400" />
                 <span className="truncate">
-                  {visibleConcepts === totalConcepts 
-                    ? `${totalConcepts} Concept${totalConcepts !== 1 ? 's' : ''}`
-                    : `${visibleConcepts} of ${totalConcepts}`
-                  }
+                  {visibleConcepts === totalConcepts
+                    ? `${totalConcepts} concept${totalConcepts !== 1 ? 's' : ''}`
+                    : `${visibleConcepts} of ${totalConcepts}`}
                 </span>
               </p>
             </div>
 
-            <motion.button
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
+            <button
               onClick={onToggle}
               type="button"
-              className="flex-shrink-0 w-8 h-8 flex items-center justify-center 
-                text-gray-600 hover:text-gray-900 hover:bg-gray-100 
-                rounded-lg transition-all"
-              title={isMobile ? "Close sidebar" : "Toggle sidebar"}
+              className="flex-shrink-0 w-7 h-7 flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-md transition-colors cursor-pointer"
+              title={isMobile ? 'Close outline' : 'Collapse outline'}
             >
-              {isMobile ? <FiX size={18} /> : <FiChevronLeft size={16} />}
-            </motion.button>
+              {isMobile ? <FiX size={15} /> : <FiChevronLeft size={15} />}
+            </button>
           </div>
 
           <div className="relative">
-            <FiSearch 
-              className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" 
-              size={14} 
+            <FiSearch
+              className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+              size={13}
             />
             <input
               type="text"
               value={treeSearch}
               onChange={(e) => setTreeSearch(e.target.value)}
-              placeholder="Search in tree..."
-              className="w-full pl-8 pr-8 py-2 
-                bg-white border-2 border-gray-200 
-                rounded-lg text-xs
-                focus:border-gray-900 focus:ring-2 focus:ring-gray-100
-                transition-all outline-none placeholder-gray-400 font-medium"
+              placeholder="Jump to concept..."
+              className="w-full h-8 pl-8 pr-7 bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 rounded-md text-xs focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 transition-colors outline-none placeholder-slate-400 text-slate-900"
             />
             {treeSearch && (
               <button
                 onClick={() => setTreeSearch('')}
                 type="button"
-                className="absolute right-2 top-1/2 -translate-y-1/2 
-                  w-5 h-5 flex items-center justify-center
-                  text-gray-400 hover:text-gray-900 rounded-full hover:bg-gray-100
-                  transition-all"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 w-5 h-5 flex items-center justify-center text-slate-400 hover:text-slate-900 rounded hover:bg-slate-100 transition-colors cursor-pointer"
               >
                 <FiX size={12} />
               </button>
@@ -197,56 +182,57 @@ const ConceptTreeSidebar = ({
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-2 space-y-0.5
-          bg-gradient-to-b from-gray-50/50 to-white
-          scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100">
+        <div className="flex-1 overflow-y-auto p-2 space-y-0.5 bg-white">
           {searchResults ? (
             searchResults.length > 0 ? (
-              <div className="space-y-2">
-                <div className="px-2 py-1 text-xs font-bold text-gray-700 bg-gray-100 rounded">
-                  🔍 Search Results
+              <div className="space-y-1.5">
+                <div className="px-2 py-1 text-[11px] font-medium text-slate-500 flex items-center gap-1.5">
+                  <FiSearch size={11} />
+                  <span>Matching concepts</span>
                 </div>
                 <AnimatePresence mode="popLayout">
-                  {searchResults.map(concept => (
+                  {searchResults.map((concept) => (
                     <motion.div
                       key={concept.id}
-                      initial={{ opacity: 0, y: 10 }}
+                      initial={{ opacity: 0, y: 6 }}
                       animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -10 }}
-                      className="bg-white border-2 border-gray-200 rounded-lg p-2.5 
-                        hover:border-gray-900 hover:shadow-md cursor-pointer
-                        transition-all duration-200"
+                      exit={{ opacity: 0, y: -6 }}
+                      className="bg-white border border-slate-200/90 rounded-lg p-2.5 hover:border-slate-400 cursor-pointer transition-colors"
                       onClick={() => handleSearchResultClick(concept.id)}
                     >
-                      <div className="text-[10px] text-gray-500 font-medium mb-1.5 flex items-center gap-1 flex-wrap">
-                        <span>📍</span>
+                      <div className="text-[10px] text-slate-400 font-medium mb-1 flex items-center gap-1 flex-wrap">
+                        <FiNavigation size={10} className="text-slate-400 flex-shrink-0" />
                         {concept.path.map((segment, idx) => (
                           <span key={idx} className="flex items-center gap-1">
-                            {idx > 0 && <span className="text-gray-300">›</span>}
-                            <span className={idx === concept.path.length - 1 ? 'text-gray-900 font-bold' : ''}>
+                            {idx > 0 && <span className="text-slate-300">/</span>}
+                            <span
+                              className={
+                                idx === concept.path.length - 1 ? 'text-slate-700 font-semibold' : ''
+                              }
+                            >
                               {segment}
                             </span>
                           </span>
                         ))}
                       </div>
-                      
-                      <div className="text-sm font-bold text-gray-900 mb-1">
+
+                      <div className="text-xs font-semibold text-slate-900 mb-0.5">
                         {concept.title}
                       </div>
-                      
+
                       {concept.description && (
-                        <div className="text-xs text-gray-600 line-clamp-2">
+                        <div className="text-[11px] text-slate-500 line-clamp-2">
                           {concept.description}
                         </div>
                       )}
-                      
-                      <div className="flex items-center gap-2 mt-2">
-                        <span className="text-[9px] px-1.5 py-0.5 bg-gray-100 text-gray-700 rounded font-bold">
-                          Level {concept.level || 1}
+
+                      <div className="flex items-center gap-1.5 mt-1.5">
+                        <span className="text-[10px] px-1.5 py-0.5 bg-slate-100 text-slate-600 rounded font-medium tabular-nums">
+                          L{concept.level || 1}
                         </span>
                         {concept.content && (
-                          <span className="text-[9px] px-1.5 py-0.5 bg-green-100 text-green-700 rounded font-bold">
-                            Has content
+                          <span className="text-[10px] px-1.5 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200/70 rounded font-medium">
+                            Notes
                           </span>
                         )}
                       </div>
@@ -255,54 +241,34 @@ const ConceptTreeSidebar = ({
                 </AnimatePresence>
               </div>
             ) : (
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="flex flex-col items-center justify-center py-12 px-4 text-center"
-              >
-                <div className="w-16 h-16 mb-4 rounded-full bg-gray-100 flex items-center justify-center">
-                  <FiSearch className="text-gray-400" size={28} />
+              <div className="flex flex-col items-center justify-center py-10 px-4 text-center">
+                <div className="w-10 h-10 mb-2.5 rounded-lg bg-slate-100 flex items-center justify-center">
+                  <FiSearch className="text-slate-400" size={16} />
                 </div>
-                <p className="text-sm font-bold text-gray-900 mb-1">
-                  No matches found
-                </p>
-                <p className="text-xs text-gray-600">
-                  Try a different search
-                </p>
-              </motion.div>
-            )
-          ) : (
-            conceptTree.length > 0 ? (
-              <div className="space-y-0.5">
-                <AnimatePresence mode="popLayout">
-                  {conceptTree}
-                </AnimatePresence>
+                <p className="text-xs font-semibold text-slate-900 mb-0.5">No matches found</p>
+                <p className="text-[11px] text-slate-500">Try another keyword</p>
               </div>
-            ) : (
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="flex flex-col items-center justify-center py-12 px-4 text-center"
-              >
-                <div className="w-16 h-16 mb-4 rounded-full bg-gray-100 flex items-center justify-center">
-                  <FiLayers className="text-gray-400" size={28} />
-                </div>
-                <p className="text-sm font-bold text-gray-900 mb-1">
-                  No concepts yet
-                </p>
-                <p className="text-xs text-gray-600">
-                  Add your first concept
-                </p>
-              </motion.div>
             )
+          ) : conceptTree.length > 0 ? (
+            <div className="space-y-0.5">
+              <AnimatePresence mode="popLayout">{conceptTree}</AnimatePresence>
+            </div>
+          ) : (
+            <div className="flex flex-col items-center justify-center py-10 px-4 text-center">
+              <div className="w-10 h-10 mb-2.5 rounded-lg bg-slate-100 flex items-center justify-center">
+                <FiLayers className="text-slate-400" size={16} />
+              </div>
+              <p className="text-xs font-semibold text-slate-900 mb-0.5">No concepts yet</p>
+              <p className="text-[11px] text-slate-500">Add your first concept</p>
+            </div>
           )}
         </div>
 
-        <div className="flex-shrink-0 p-2.5 border-t-2 border-gray-200 bg-gray-50">
-          <div className="flex items-center justify-between text-[10px] text-gray-600">
-            <span className="font-medium">Click to navigate</span>
-            <span className="px-1.5 py-0.5 bg-gray-200 rounded text-[9px] font-bold">
-              TREE VIEW
+        <div className="flex-shrink-0 px-3 py-2 border-t border-slate-200/80 bg-slate-50/70">
+          <div className="flex items-center justify-between text-[10px] text-slate-500">
+            <span>Select node to jump</span>
+            <span className="px-1.5 py-0.5 bg-white border border-slate-200/80 rounded text-[9px] font-semibold tracking-wide text-slate-600">
+              OUTLINE
             </span>
           </div>
         </div>
@@ -311,21 +277,15 @@ const ConceptTreeSidebar = ({
       <AnimatePresence>
         {!isVisible && !isMobile && (
           <motion.button
-            initial={{ opacity: 0, x: -10 }}
+            initial={{ opacity: 0, x: -6 }}
             animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -10 }}
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
+            exit={{ opacity: 0, x: -6 }}
             onClick={onToggle}
             type="button"
-            className="absolute left-0 top-4 z-20 hidden lg:flex
-              w-8 h-14 bg-gray-900 hover:bg-black text-white
-              rounded-r-xl shadow-lg
-              items-center justify-center
-              transition-all duration-200"
-            title="Open sidebar"
+            className="absolute left-0 top-3.5 z-20 hidden lg:flex w-7 h-10 bg-white hover:bg-slate-900 text-slate-700 hover:text-white border border-l-0 border-slate-200 rounded-r-lg shadow-xs items-center justify-center transition-colors cursor-pointer"
+            title="Show outline"
           >
-            <FiLayers size={18} />
+            <FiLayers size={14} />
           </motion.button>
         )}
       </AnimatePresence>
@@ -335,11 +295,11 @@ const ConceptTreeSidebar = ({
           <button
             onClick={onToggle}
             type="button"
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-3.5 py-2 bg-gray-900 hover:bg-black text-white rounded-xl shadow-md text-xs sm:text-sm font-bold transition-all active:scale-95"
-            title="Open concept tree"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 h-8 px-3 bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 rounded-lg shadow-2xs text-xs font-medium transition-colors cursor-pointer"
+            title="Open concept outline"
           >
-            <FiLayers size={16} />
-            <span>Concept Tree ({totalConcepts})</span>
+            <FiLayers size={13} className="text-slate-500" />
+            <span>Outline ({totalConcepts})</span>
           </button>
         </div>
       )}

@@ -62,7 +62,6 @@ import {
   FiTarget,
   FiAward,
 } from 'react-icons/fi';
-import { motion, AnimatePresence } from 'framer-motion';
 
 const iconMap = {
   FiBook,
@@ -97,48 +96,40 @@ const Breadcrumb = ({ path, onNavigate }) => {
   };
   
   return (
-    <motion.nav
-      initial={{ opacity: 0, y: -10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3 }}
-      className="flex items-center gap-2 px-4 py-3 bg-white rounded-xl shadow-sm border-2 border-gray-200 overflow-x-auto scrollbar-hide mb-6"
+    <nav
+      aria-label="Breadcrumb"
+      className="flex items-center gap-1.5 px-3 py-1.5 bg-white rounded-lg border border-slate-200/80 overflow-x-auto scrollbar-hide mb-5 shadow-2xs"
     >
-      {/* Home Button */}
       <button
         onClick={() => onNavigate(null)}
-        className="flex items-center gap-2 px-3 py-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-all whitespace-nowrap font-semibold text-sm active:scale-95 flex-shrink-0"
+        className="flex items-center gap-1.5 px-2 py-1 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-md transition-colors whitespace-nowrap font-medium text-xs flex-shrink-0 cursor-pointer"
       >
-        <div className="w-7 h-7 rounded-lg bg-gray-100 flex items-center justify-center">
-          <FiHome size={14} />
-        </div>
-        <span className="hidden xs:inline">Home</span>
+        <FiHome size={13} className="text-slate-500" />
+        <span>Subjects</span>
       </button>
 
-      {/* Path Items */}
       <AnimatePresence>
         {path.map((item, index) => (
           <motion.div
             key={item.id}
-            initial={{ opacity: 0, x: -10 }}
+            initial={{ opacity: 0, x: -6 }}
             animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -10 }}
-            transition={{ delay: index * 0.05 }}
-            className="flex items-center gap-2 flex-shrink-0"
+            exit={{ opacity: 0, x: -6 }}
+            transition={{ duration: 0.15 }}
+            className="flex items-center gap-1.5 flex-shrink-0"
           >
-            {/* Separator */}
-            <FiChevronRight className="text-gray-400 flex-shrink-0" size={16} />
-            
-            {/* Breadcrumb Item */}
+            <FiChevronRight className="text-slate-300 flex-shrink-0" size={14} />
+
             <button
               onClick={() => onNavigate(item)}
-              className={`flex items-center gap-2 px-3 py-2 text-sm font-bold rounded-lg transition-all whitespace-nowrap active:scale-95 ${
+              className={`flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-md transition-colors whitespace-nowrap cursor-pointer ${
                 index === path.length - 1
-                  ? 'bg-gray-900 text-white shadow-md'
-                  : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
+                  ? 'bg-slate-900 text-white font-medium'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-medium'
               }`}
             >
               {renderBreadcrumbIcon(item.icon)}
-              <span className="truncate max-w-[120px] sm:max-w-[200px]">
+              <span className="truncate max-w-[140px] sm:max-w-[220px]">
                 {item.name}
               </span>
             </button>
@@ -146,17 +137,12 @@ const Breadcrumb = ({ path, onNavigate }) => {
         ))}
       </AnimatePresence>
 
-      {/* Path Length Indicator */}
       {path.length > 2 && (
-        <motion.div
-          initial={{ scale: 0 }}
-          animate={{ scale: 1 }}
-          className="ml-auto flex-shrink-0 px-2 py-1 bg-gray-100 text-gray-900 rounded-lg text-xs font-bold"
-        >
+        <div className="ml-auto flex-shrink-0 px-2 py-0.5 bg-slate-100 text-slate-600 rounded text-[11px] font-medium">
           Level {path.length}
-        </motion.div>
+        </div>
       )}
-    </motion.nav>
+    </nav>
   );
 };
 

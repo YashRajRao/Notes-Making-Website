@@ -1,25 +1,33 @@
-
 import { useState, useEffect } from 'react';
-import { FiEdit2, FiTrash2, FiChevronDown, FiEye, FiPlus, FiDownload, FiLoader } from 'react-icons/fi';
+import {
+  FiEdit2,
+  FiTrash2,
+  FiChevronDown,
+  FiEye,
+  FiPlus,
+  FiDownload,
+  FiLoader,
+  FiGitBranch,
+} from 'react-icons/fi';
 import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
 import { useConcepts } from '../../hooks/useConcepts';
 import { downloadConceptRoadmapPdf } from '../../utils/fileUtils';
 import ContentPreview from './ContentPreview';
 
-const ConceptCard = ({ 
+const ConceptCard = ({
   subject = null,
   topic = null,
-  concept, 
-  level = 2, 
-  onEdit, 
-  onDelete, 
+  concept,
+  level = 2,
+  onEdit,
+  onDelete,
   onAddConcept,
   onView,
   registerConcept,
   activeConceptId,
   allConcepts = [],
-  disabled = false 
+  disabled = false,
 }) => {
   const [isExpanded, setIsExpanded] = useState(false);
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
@@ -69,171 +77,170 @@ const ConceptCard = ({
     }
   }, [activeConceptId, concept.id, allConcepts]);
 
-  const indentClasses = {
-    2: 'ml-0 sm:ml-1',
-    3: 'ml-0.5 sm:ml-2',
-    4: 'ml-1 sm:ml-3',
-    5: 'ml-1 sm:ml-4',
-  };
-  const indentClass = indentClasses[Math.min(level, 5)] || 'ml-1 sm:ml-4';
-  
-  const borderColors = [
-    'border-l-gray-700', 
-    'border-l-gray-600', 
-    'border-l-gray-500', 
-    'border-l-gray-400'
+  const leftBarColors = [
+    'bg-slate-900',
+    'bg-slate-600',
+    'bg-slate-400',
+    'bg-slate-300',
   ];
-  const bgColors = [
-    'bg-gradient-to-r from-gray-50 to-white', 
-    'bg-gradient-to-r from-gray-50 to-slate-50',
-    'bg-gradient-to-r from-slate-50 to-white',
-    'bg-gradient-to-r from-gray-50 to-zinc-50'
-  ];
-  const colorIndex = (level - 2) % borderColors.length;
+  const barColor = leftBarColors[(level - 2) % leftBarColors.length];
 
-  const hasContent = concept.content && (
-    concept.content.content ||
-    (concept.content.images && concept.content.images.length > 0) ||
-    (concept.content.files && concept.content.files.length > 0) ||
-    (concept.content.links && concept.content.links.length > 0) ||
-    (concept.content.codeSnippets && concept.content.codeSnippets.length > 0)
-  );
+  const hasContent =
+    concept.content &&
+    (concept.content.content ||
+      (concept.content.images && concept.content.images.length > 0) ||
+      (concept.content.files && concept.content.files.length > 0) ||
+      (concept.content.links && concept.content.links.length > 0) ||
+      (concept.content.codeSnippets && concept.content.codeSnippets.length > 0));
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 10 }}
+      initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -10 }}
-      transition={{ duration: 0.2 }}
-      className={`group rounded-xl shadow-sm hover:shadow-lg transition-all duration-300 border-l-4 ${borderColors[colorIndex]} ${indentClass} mb-3 bg-white overflow-hidden`}
+      exit={{ opacity: 0, y: -8 }}
+      transition={{ duration: 0.18 }}
+      className={`group relative rounded-xl border border-slate-200/90 hover:border-slate-300 shadow-2xs hover:shadow-xs transition-all duration-200 overflow-hidden ${
+        isMainConcept ? 'bg-white' : 'bg-white/95'
+      }`}
     >
-      <div className={`p-3 sm:p-5 ${bgColors[colorIndex]}`}>
-        <div className="flex items-start justify-between gap-2 sm:gap-3">
+      <div className={`absolute left-0 top-0 bottom-0 w-1 ${barColor}`} />
+
+      <div className="p-3 sm:p-4 pl-4 sm:pl-5">
+        <div className="flex items-start justify-between gap-2.5 sm:gap-3">
           <div
-            className="flex items-start gap-2 sm:gap-3 flex-1 cursor-pointer min-w-0"
+            className={`flex items-start gap-2.5 flex-1 min-w-0 ${
+              childConcepts.length > 0 ? 'cursor-pointer' : ''
+            }`}
             onClick={() => !disabled && childConcepts.length > 0 && setIsExpanded(!isExpanded)}
           >
             {childConcepts.length > 0 && (
-              <button 
-                className="flex-shrink-0 mt-1 text-gray-500 hover:text-gray-800 hover:bg-gray-100 rounded-lg p-1.5 transition-all duration-200 disabled:opacity-50"
+              <button
+                type="button"
+                className={`flex-shrink-0 mt-0.5 w-6 h-6 flex items-center justify-center rounded-md transition-colors disabled:opacity-50 cursor-pointer ${
+                  isExpanded
+                    ? 'bg-slate-900 text-white'
+                    : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100 border border-slate-200/70'
+                }`}
                 disabled={disabled}
+                title={isExpanded ? 'Collapse nested concepts' : 'Expand nested concepts'}
               >
                 <motion.div
                   initial={false}
                   animate={{ rotate: isExpanded ? 0 : -90 }}
-                  transition={{ duration: 0.2 }}
+                  transition={{ duration: 0.15 }}
                 >
-                  <FiChevronDown size={18} className="hidden sm:block" />
-                  <FiChevronDown size={16} className="sm:hidden" />
+                  <FiChevronDown size={14} strokeWidth={2.2} />
                 </motion.div>
               </button>
             )}
 
             <div className="flex-1 min-w-0">
-              <h5 className="font-semibold text-gray-900 text-sm sm:text-base mb-1 break-words">
-                {concept.title}
-              </h5>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h5 className="font-semibold text-slate-900 text-sm sm:text-[15px] tracking-tight break-words leading-snug">
+                  {concept.title}
+                </h5>
+                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-600 border border-slate-200/70 tabular-nums">
+                  {isMainConcept ? 'Main' : `L${level - 1}`}
+                </span>
+              </div>
+
               {concept.description && (
-                <p className="text-xs sm:text-sm text-gray-600 mt-1 line-clamp-2">
+                <p className="text-xs sm:text-[13px] text-slate-500 mt-1 line-clamp-2 leading-relaxed">
                   {concept.description}
                 </p>
               )}
-              
-              {hasContent && (
-                <div className="mt-2 sm:mt-3">
-                  <ContentPreview content={concept.content} />
-                </div>
-              )}
 
-              {childConcepts.length > 0 && (
-                <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 bg-gray-100 rounded-full">
-                  <span className="text-xs font-medium text-gray-700">
-                    {childConcepts.length} nested concept{childConcepts.length !== 1 ? 's' : ''}
-                  </span>
+              {(hasContent || childConcepts.length > 0) && (
+                <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                  {hasContent && <ContentPreview content={concept.content} />}
+
+                  {childConcepts.length > 0 && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-slate-100 text-slate-600 border border-slate-200/80 rounded-md text-[11px] font-medium tabular-nums">
+                      <FiGitBranch size={11} className="text-slate-400" />
+                      <span>
+                        {childConcepts.length} nested
+                      </span>
+                    </span>
+                  )}
                 </div>
               )}
             </div>
           </div>
 
-          <div className="flex sm:flex-row flex-col items-center gap-1 sm:gap-1.5 flex-shrink-0">
+          <div className="flex flex-wrap sm:flex-nowrap items-center justify-end gap-1 flex-shrink-0">
             {hasContent && onView && (
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
+              <button
+                type="button"
                 onClick={(e) => {
                   e.stopPropagation();
                   !disabled && onView(concept);
                 }}
-                className="p-2 sm:p-2.5 text-gray-700 hover:text-black hover:bg-gray-100 rounded-lg transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
-                title="View content"
+                className="w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-transparent hover:border-slate-200/80 rounded-md transition-colors disabled:opacity-50 cursor-pointer"
+                title="Read concept notes"
                 disabled={disabled}
               >
-                <FiEye size={16} className="sm:w-[18px] sm:h-[18px]" />
-              </motion.button>
+                <FiEye size={15} />
+              </button>
             )}
 
             {isMainConcept && (
-              <motion.button
-                whileHover={!disabled && !isDownloadingPdf ? { scale: 1.05 } : {}}
-                whileTap={!disabled && !isDownloadingPdf ? { scale: 0.95 } : {}}
+              <button
                 onClick={handleDownloadPdf}
                 type="button"
-                className="p-2 sm:p-2.5 text-indigo-700 hover:text-white hover:bg-indigo-600 bg-indigo-50 border border-indigo-200 hover:border-indigo-600 rounded-lg transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="h-7 sm:h-8 px-2 sm:px-2.5 inline-flex items-center gap-1 text-[11px] font-medium text-slate-700 hover:text-white hover:bg-slate-900 bg-slate-50 border border-slate-200/90 hover:border-slate-900 rounded-md transition-colors disabled:opacity-50 cursor-pointer"
                 title="Download Concept Roadmap PDF (includes all nested concepts)"
                 aria-label="Download Concept Roadmap PDF"
                 disabled={disabled || isDownloadingPdf}
               >
                 {isDownloadingPdf ? (
-                  <FiLoader size={16} className="sm:w-[18px] sm:h-[18px] animate-spin" />
+                  <FiLoader size={13} className="animate-spin" />
                 ) : (
-                  <FiDownload size={16} className="sm:w-[18px] sm:h-[18px]" />
+                  <FiDownload size={13} />
                 )}
-              </motion.button>
+                <span className="hidden sm:inline">PDF</span>
+              </button>
             )}
-            
-            <motion.button
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
+
+            <button
+              type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 !disabled && onAddConcept(concept.id, level + 1);
               }}
-              className="p-2 sm:p-2.5 text-gray-700 hover:text-black hover:bg-gray-100 rounded-lg transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-md transition-colors disabled:opacity-50 cursor-pointer"
               title="Add nested concept"
               disabled={disabled}
             >
-              <FiPlus size={16} className="sm:w-[18px] sm:h-[18px]" />
-            </motion.button>
+              <FiPlus size={15} />
+            </button>
 
-            <motion.button
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
+            <button
+              type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 !disabled && onEdit(concept);
               }}
-              className="p-2 sm:p-2.5 text-gray-700 hover:text-black hover:bg-gray-100 rounded-lg transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-md transition-colors disabled:opacity-50 cursor-pointer"
               disabled={disabled}
               title="Edit concept"
             >
-              <FiEdit2 size={14} className="sm:w-4 sm:h-4" />
-            </motion.button>
+              <FiEdit2 size={14} />
+            </button>
 
-            <motion.button
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
+            <button
+              type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 if (!disabled && window.confirm('Delete this concept and all nested concepts?')) {
                   onDelete(concept.id);
                 }
               }}
-              className="p-2 sm:p-2.5 text-gray-600 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors disabled:opacity-50 cursor-pointer"
               disabled={disabled}
               title="Delete concept"
             >
-              <FiTrash2 size={14} className="sm:w-4 sm:h-4" />
-            </motion.button>
+              <FiTrash2 size={14} />
+            </button>
           </div>
         </div>
       </div>
@@ -244,43 +251,45 @@ const ConceptCard = ({
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.3, ease: "easeInOut" }}
-            className="overflow-hidden border-t border-gray-100"
+            transition={{ duration: 0.2, ease: 'easeInOut' }}
+            className="overflow-hidden border-t border-slate-100 bg-slate-50/60"
           >
-            <div className="p-2 sm:p-4 space-y-2 sm:space-y-3 bg-gradient-to-b from-gray-50 to-white">
-              {childLoading ? (
-                <div className="flex justify-center items-center py-8">
-                  <div className="relative">
-                    <div className="animate-spin rounded-full h-8 w-8 border-2 border-gray-300 border-t-gray-700"></div>
-                    <div className="absolute inset-0 rounded-full border-2 border-transparent"></div>
+            <div className="p-2.5 sm:p-3.5 pl-4 sm:pl-6">
+              <div className="border-l border-slate-200 pl-3 sm:pl-4 space-y-2.5">
+                {childLoading ? (
+                  <div className="flex justify-center items-center py-6">
+                    <div className="animate-spin rounded-full h-5 w-5 border-2 border-slate-200 border-t-slate-900" />
                   </div>
-                </div>
-              ) : (
-                childConcepts.map((childConcept) => (
-                  <div
-                    key={childConcept.id}
-                    ref={(el) => registerConcept && registerConcept(childConcept.id, el)}
-                    className={`transition-all duration-500 ${
-                      activeConceptId === childConcept.id
-                        ? 'ring-4 ring-gray-900/20 rounded-xl'
-                        : ''
-                    }`}
-                  >
-                    <ConceptCard
-                      concept={childConcept}
-                      level={level + 1}
-                      onEdit={onEdit}
-                      onDelete={onDelete}
-                      onAddConcept={onAddConcept}
-                      onView={onView}
-                      registerConcept={registerConcept}
-                      activeConceptId={activeConceptId}
-                      allConcepts={allConcepts}
-                      disabled={disabled}
-                    />
-                  </div>
-                ))
-              )}
+                ) : (
+                  childConcepts.map((childConcept) => (
+                    <div
+                      key={childConcept.id}
+                      ref={(el) => registerConcept && registerConcept(childConcept.id, el)}
+                      className={`relative transition-all duration-300 ${
+                        activeConceptId === childConcept.id
+                          ? 'ring-2 ring-slate-900/20 rounded-xl'
+                          : ''
+                      }`}
+                    >
+                      <span className="hidden sm:block absolute -left-4 top-5 w-4 border-t border-slate-200 pointer-events-none" />
+                      <ConceptCard
+                        subject={subject}
+                        topic={topic}
+                        concept={childConcept}
+                        level={level + 1}
+                        onEdit={onEdit}
+                        onDelete={onDelete}
+                        onAddConcept={onAddConcept}
+                        onView={onView}
+                        registerConcept={registerConcept}
+                        activeConceptId={activeConceptId}
+                        allConcepts={allConcepts}
+                        disabled={disabled}
+                      />
+                    </div>
+                  ))
+                )}
+              </div>
             </div>
           </motion.div>
         )}
