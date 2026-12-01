@@ -1,11 +1,15 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { doc, updateDoc } from 'firebase/firestore';
+import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
+import { doc, updateDoc, getDocFromServer } from 'firebase/firestore';
 import toast from 'react-hot-toast';
 import { db } from '../config/firebase';
 import { useAuth } from './AuthContext';
 import { useWorkspaceNavigation } from '../hooks/useWorkspaceNavigation';
 import { addRecent, SORT_OPTIONS } from '../utils/workspaceFeatures';
 import { WorkspaceContext } from './useWorkspace';
+import { updateStudyConcept, updateTopicPlan } from '../utils/studyOperations';
+import { saveOfflineNote, listOfflineNotes, deleteOfflineNote } from '../utils/offlineNotes';
+import { extractPlainTextFromNote } from '../utils/fileUtils';
+import { timestampMillis } from '../utils/workspaceFeatures';
 
 const storageGet = (key, fallback) => { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } };
 const storageSet = (key, value) => { try { localStorage.setItem(key, value); } catch { /* Storage can be disabled by the browser. */ } };
@@ -22,13 +26,33 @@ export function WorkspaceProvider({ children }) {
   const [sort, setSortState] = useState(() => { const value = storageGet('advanced-notes:sort', 'default'); return SORT_OPTIONS.includes(value) ? value : 'default'; });
   const [recentState, setRecentState] = useState({ userId: null, items: [] });
   const [pendingBookmarks, setPendingBookmarks] = useState({});
+  const [pendingStudy, setPendingStudy] = useState({});
+  const studyLocks = useRef(new Set());
+  const currentUserRef = useRef(userId);
+  currentUserRef.current = userId;
+  const [offlineState, setOfflineState] = useState({ userId: null, notes: [], error: '' });
+  const [online, setOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine);
+
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine);
+    window.addEventListener('online', update); window.addEventListener('offline', update);
+    return () => { window.removeEventListener('online', update); window.removeEventListener('offline', update); };
+  }, []);
+  useEffect(() => {
+    let active = true;
+    if (!userId) { setOfflineState({ userId: null, notes: [], error: '' }); return () => { active = false; }; }
+    setOfflineState({ userId, notes: [], error: '' });
+    listOfflineNotes(userId).then((notes) => { if (active) setOfflineState({ userId, notes, error: '' }); })
+      .catch((error) => { if (active) setOfflineState({ userId, notes: [], error: error.message || 'Offline storage unavailable.' }); });
+    return () => { active = false; };
+  }, [userId]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     document.documentElement.style.colorScheme = theme;
     storageSet('advanced-notes:theme', theme);
   }, [theme]);
-  useEffect(() => { setRecentState({ userId, items: userId ? readRecent(userId) : [] }); setPendingBookmarks({}); }, [userId]);
+  useEffect(() => { setRecentState({ userId, items: userId ? readRecent(userId) : [] }); setPendingBookmarks({}); setPendingStudy({}); studyLocks.current.clear(); }, [userId]);
   const setSort = useCallback((value) => { if (SORT_OPTIONS.includes(value)) { setSortState(value); storageSet('advanced-notes:sort', value); } }, []);
   const recordRecent = useCallback((subject, topic, concept) => {
     if (!userId || !subject?.id || !topic?.id) return;
@@ -55,7 +79,63 @@ export function WorkspaceProvider({ children }) {
       setPendingBookmarks((old) => { const next = { ...old }; delete next[concept.id]; return next; });
     }
   }, [userId, pendingBookmarks, workspace.data.concepts]);
-  const value = useMemo(() => ({ ...workspace, theme, setTheme, sort, setSort, recent: recentState.userId === userId ? recentState.items : [], recordRecent, clearRecent, toggleBookmark, pendingBookmarks }), [workspace, theme, sort, setSort, recentState, userId, recordRecent, clearRecent, toggleBookmark, pendingBookmarks]);
+  const performStudyUpdate = useCallback(async (kind, id, change) => {
+    const key = `${kind}:${id}`;
+    if (!userId || !id || studyLocks.current.has(key)) return false;
+    studyLocks.current.add(key);
+    setPendingStudy((old) => ({ ...old, [key]: true }));
+    try {
+      if (kind === 'concept') await updateStudyConcept(userId, id, change);
+      else await updateTopicPlan(userId, id, change);
+      toast.success('Study details saved');
+      return true;
+    } catch (error) {
+      console.error('Study update failed', error);
+      toast.error(error.message || 'Could not save study details.');
+      return false;
+    } finally {
+      studyLocks.current.delete(key);
+      if (currentUserRef.current === userId) setPendingStudy((old) => { const next = { ...old }; delete next[key]; return next; });
+    }
+  }, [userId]);
+  const saveSelectedOffline = useCallback(async (subject, topic, concept) => {
+    if (!userId || !concept?.id) return false;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) { toast.error('Connect to the internet to save or refresh a note.'); return false; }
+    try {
+      // A server read ensures the snapshot is current and still belongs to this user.
+      const snapshot = await getDocFromServer(doc(db, 'concepts', concept.id));
+      if (!snapshot.exists() || snapshot.data().userId !== userId) throw new Error('Concept not found or permission denied.');
+      const data = snapshot.data();
+      if (currentUserRef.current !== userId) throw new Error('Account changed. Please try again.');
+      let content = data.content;
+      if (typeof content === 'string') { try { content = JSON.parse(content); } catch { /* Legacy plain text. */ } }
+      const rawText = typeof content === 'string' ? content : content?.content || '';
+      const text = extractPlainTextFromNote(rawText);
+      if (!text.trim()) throw new Error('This concept has no text to save offline. Attachments require internet.');
+      const updated = timestampMillis(data.updatedAt);
+      await saveOfflineNote({ userId, conceptId: concept.id, title: data.title || 'Untitled concept', subjectTitle: subject?.title || '', topicTitle: topic?.title || '', text, sourceUpdatedAt: updated ? new Date(updated).toISOString() : null, savedAt: new Date().toISOString() });
+      const notes = await listOfflineNotes(userId);
+      if (currentUserRef.current === userId) setOfflineState({ userId, notes, error: '' });
+      toast.success('Offline copy saved on this device');
+      return true;
+    } catch (error) {
+      console.error('Offline note save failed', error);
+      toast.error(error.message || 'Could not save offline copy.');
+      return false;
+    }
+  }, [userId]);
+  const removeSelectedOffline = useCallback(async (conceptId) => {
+    if (!userId) return false;
+    try {
+      await deleteOfflineNote(userId, conceptId);
+      const notes = await listOfflineNotes(userId);
+      if (currentUserRef.current === userId) setOfflineState({ userId, notes, error: '' });
+      toast.success('Offline copy removed');
+      return true;
+    } catch (error) { toast.error(error.message || 'Could not remove offline copy.'); return false; }
+  }, [userId]);
+  const value = useMemo(() => ({ ...workspace, theme, setTheme, sort, setSort, recent: recentState.userId === userId ? recentState.items : [], recordRecent, clearRecent, toggleBookmark, pendingBookmarks,
+    performStudyUpdate, pendingStudy, online, offlineNotes: offlineState.userId === userId ? offlineState.notes : [], offlineError: offlineState.userId === userId ? offlineState.error : '', saveSelectedOffline, removeSelectedOffline,
+  }), [workspace, theme, sort, setSort, recentState, userId, recordRecent, clearRecent, toggleBookmark, pendingBookmarks, performStudyUpdate, pendingStudy, online, offlineState, saveSelectedOffline, removeSelectedOffline]);
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
 }
-

@@ -15,6 +15,7 @@ import toast from 'react-hot-toast';
 import { useConcepts } from '../../hooks/useConcepts';
 import { downloadConceptRoadmapPdf } from '../../utils/fileUtils';
 import ContentPreview from './ContentPreview';
+import ConceptStudyTools from '../Study/ConceptStudyTools';
 import { useWorkspace } from '../../context/useWorkspace';
 import { sortWorkspaceItems } from '../../utils/workspaceFeatures';
 
@@ -250,6 +251,7 @@ const ConceptCard = ({
             </button>
           </div>
         </div>
+        <ConceptStudyTools concept={concept} subject={subject} topic={topic} disabled={disabled} />
       </div>
 
       <AnimatePresence>

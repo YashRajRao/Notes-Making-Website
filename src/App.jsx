@@ -153,6 +153,7 @@ import WorkspaceAnalytics from './components/Notes/WorkspaceAnalytics';
 import { WorkspaceProvider } from './context/WorkspaceContext';
 import { useWorkspace } from './context/useWorkspace';
 import WorkspaceHub from './components/Notes/WorkspaceHub';
+import StudyWorkspace from './components/Study/StudyWorkspace';
 import Breadcrumb from './components/Layout/Breadcrumb';
 import SubjectsView from './components/Notes/SubjectsView';
 import TopicsView from './components/Notes/TopicsView';
@@ -169,7 +170,7 @@ function AppContent() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [workspaceView, setWorkspaceView] = useState('home');
   const [navigationTarget, setNavigationTarget] = useState(null);
-  const { data: workspaceData, loading: workspaceLoading, error: workspaceError, recordRecent } = useWorkspace();
+  const { data: workspaceData, loading: workspaceLoading, error: workspaceError, recordRecent, online } = useWorkspace();
   const closeSidebar = useCallback(() => setSidebarOpen(false), []);
 
   useEffect(() => {
@@ -268,6 +269,7 @@ function AppContent() {
           onNavigate={handleWorkspaceNavigate} onHome={handleBack} onViewChange={setWorkspaceView}
           selection={workspaceView !== 'home' ? null : navigationTarget} activeView={workspaceView} />
 
+        {!online && <div role="status" className="bg-amber-50 px-4 py-2 text-center text-xs text-amber-800">Offline: saved text copies are available under Offline notes. Study updates require a connection.</div>}
         <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7">
           {workspaceView === 'home' && breadcrumbPath.length > 0 && (
             <Breadcrumb path={breadcrumbPath} onNavigate={handleNavigate} />
@@ -276,6 +278,8 @@ function AppContent() {
           <ErrorBoundary>
             {workspaceView === 'analytics' ? (
               <WorkspaceAnalytics data={workspaceData} loading={workspaceLoading} error={workspaceError} onBack={handleBack} />
+            ) : ['planner', 'flashcards', 'offline'].includes(workspaceView) ? (
+              <StudyWorkspace key={workspaceView} view={workspaceView} onNavigate={handleWorkspaceNavigate} onBack={handleBack} />
             ) : workspaceView !== 'home' ? (
               <WorkspaceHub key={workspaceView} view={workspaceView} onNavigate={handleWorkspaceNavigate} onBack={handleBack} />
             ) : !selectedSubject ? (

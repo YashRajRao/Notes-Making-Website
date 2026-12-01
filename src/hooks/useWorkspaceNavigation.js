@@ -5,8 +5,8 @@ import { db } from '../config/firebase';
 // Only retain fields needed for navigation; note contents remain in the existing views.
 const fields = {
   subjects: ['title', 'description', 'icon', 'color', 'order', 'createdAt', 'updatedAt', 'isArchived'],
-  topics: ['title', 'description', 'subjectId', 'order', 'createdAt', 'updatedAt'],
-  concepts: ['title', 'description', 'topicId', 'parentId', 'parentType', 'order', 'createdAt', 'updatedAt', 'isBookmarked'],
+  topics: ['title', 'description', 'subjectId', 'order', 'createdAt', 'updatedAt', 'studyDate'],
+  concepts: ['title', 'description', 'topicId', 'parentId', 'parentType', 'order', 'createdAt', 'updatedAt', 'isBookmarked', 'revisionStatus', 'tags', 'flashcards'],
 };
 
 export function useWorkspaceNavigation(userId) {

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, createElement } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { FiBarChart2, FiBook, FiChevronDown, FiChevronRight, FiHome, FiLayers, FiLogOut, FiSearch, FiUser, FiX, FiBookmark, FiClock } from 'react-icons/fi';
+import { FiBarChart2, FiBook, FiChevronDown, FiChevronRight, FiHome, FiLayers, FiLogOut, FiSearch, FiUser, FiX, FiBookmark, FiClock, FiCalendar, FiBookOpen, FiDownload } from 'react-icons/fi';
 import { useAuth } from '../../context/AuthContext';
 import { useWorkspace } from '../../context/useWorkspace';
 import SortSelect from '../Common/SortSelect';
@@ -123,6 +123,9 @@ export default function WorkspaceSidebar({ open, onClose, data, loading, error, 
               { view: 'recent', label: 'Recently opened', Icon: FiClock },
               { view: 'bookmarks', label: 'Bookmarks', Icon: FiBookmark },
               { view: 'analytics', label: 'Analytics', Icon: FiBarChart2 },
+              { view: 'planner', label: 'Study planner', Icon: FiCalendar },
+              { view: 'flashcards', label: 'Flashcards', Icon: FiBookOpen },
+              { view: 'offline', label: 'Offline notes', Icon: FiDownload },
             ].map(({ view, label, Icon }) => <button key={view} type="button" onClick={() => { onViewChange(view); onClose(); }} aria-current={activeView === view ? 'page' : undefined} className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium hover:bg-slate-100 ${activeView === view ? 'bg-slate-100 text-slate-900' : 'text-slate-700'}`}>{createElement(Icon, { size: 16 })} {label}</button>)}
             <div className="px-3 pt-5 pb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Subjects</div>
             <div className="px-2 pb-3"><SortSelect /></div>

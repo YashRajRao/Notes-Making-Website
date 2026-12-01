@@ -15,6 +15,7 @@ import { useConcepts } from '../../hooks/useConcepts';
 import { useConceptNavigation } from '../../hooks/useConceptNavigation';
 import ConceptCard from './ConceptCard';
 import ConceptTreeSidebar from './ConceptTreeSidebar';
+import TopicPlanControl from '../Study/TopicPlanControl';
 import { useWorkspace } from '../../context/useWorkspace';
 import { sortWorkspaceItems } from '../../utils/workspaceFeatures';
 
@@ -358,6 +359,7 @@ const TopicCard = ({
             <span>Add Concept</span>
           </button>
         </div>
+        <TopicPlanControl topic={topic} disabled={disabled} />
       </div>
 
       <AnimatePresence>
