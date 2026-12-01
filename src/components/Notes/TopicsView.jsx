@@ -775,7 +775,7 @@
 // };
 
 // export default TopicsView; 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { 
   FiPlus, 
   FiArrowLeft, 
@@ -876,7 +876,7 @@ const logError = (operation, error, context = {}) => {
 // ============================================
 // MAIN COMPONENT
 // ============================================
-const TopicsView = ({ subject, onBack }) => {
+const TopicsView = ({ subject, onBack, navigationTarget }) => {
   const { currentUser } = useAuth();
 
   // ============================================
@@ -905,6 +905,7 @@ const TopicsView = ({ subject, onBack }) => {
   const [searchTerm, setSearchTerm] = useState('');
   
   const [currentPage, setCurrentPage] = useState(1);
+  const handledNavigation = useRef(null);
   const ITEMS_PER_PAGE = 5;
   
   const [selectedTopicId, setSelectedTopicId] = useState(null);
@@ -946,9 +947,21 @@ const TopicsView = ({ subject, onBack }) => {
 
   const totalPages = Math.ceil(filteredTopics.length / ITEMS_PER_PAGE);
 
+  // Resolve sidebar jumps against the full, unfiltered topic list (including later pages).
   useEffect(() => {
-    setCurrentPage(1);
-  }, [searchTerm]);
+    if (!navigationTarget?.topicId || topicsLoading || handledNavigation.current === navigationTarget) return;
+    const index = topics.findIndex((topic) => topic.id === navigationTarget.topicId);
+    if (index < 0) {
+      handledNavigation.current = navigationTarget;
+      toast.error('This topic is no longer available.');
+      return;
+    }
+    handledNavigation.current = navigationTarget;
+    setSearchTerm('');
+    setCurrentPage(Math.floor(index / ITEMS_PER_PAGE) + 1);
+    setShowConceptViewer(false);
+    setViewingConcept(null);
+  }, [navigationTarget, topics, topicsLoading]);
 
   const completedTopicsCount = useMemo(() => {
     if (topics.length > 0) {
@@ -1449,7 +1462,7 @@ const TopicsView = ({ subject, onBack }) => {
       {topics.length > 0 && (
         <TopicSearch
           searchTerm={searchTerm}
-          onSearchChange={setSearchTerm}
+          onSearchChange={(value) => { setSearchTerm(value); setCurrentPage(1); }}
           resultCount={filteredTopics.length}
           totalCount={topics.length}
         />
@@ -1504,6 +1517,7 @@ const TopicsView = ({ subject, onBack }) => {
                   <TopicCard
                     subject={currentSubject}
                     topic={topic}
+                    navigationTarget={navigationTarget?.topicId === topic.id ? navigationTarget : null}
                     onEdit={handleEditItem}
                     onDelete={handleDeleteTopic}
                     onUpdateStatus={handleUpdateStatus}

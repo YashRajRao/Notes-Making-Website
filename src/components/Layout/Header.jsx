@@ -52,7 +52,7 @@ import { FiLogOut, FiUser, FiMenu, FiX, FiLayers } from 'react-icons/fi';
 import { motion } from 'framer-motion';
 import { useState } from 'react';
 
-const Header = () => {
+const Header = ({ onOpenWorkspace }) => {
   const { currentUser, logout } = useAuth();
   const [showMobileMenu, setShowMobileMenu] = useState(false);
 
@@ -71,6 +71,7 @@ const Header = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center h-14">
           <div className="flex items-center gap-2.5">
+            <button type="button" onClick={onOpenWorkspace} aria-label="Open workspace menu" aria-haspopup="dialog" className="w-9 h-9 flex items-center justify-center text-slate-700 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"><FiMenu size={19} /></button>
             <div className="w-8 h-8 rounded-lg bg-slate-900 flex items-center justify-center shadow-2xs">
               <FiLayers className="text-white" size={16} strokeWidth={2.2} />
             </div>
@@ -106,9 +107,9 @@ const Header = () => {
           <button
             onClick={() => setShowMobileMenu(!showMobileMenu)}
             className="sm:hidden w-8 h-8 flex items-center justify-center text-slate-700 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors"
-            aria-label="Toggle menu"
+            aria-label="Toggle account menu"
           >
-            {showMobileMenu ? <FiX size={18} /> : <FiMenu size={18} />}
+            {showMobileMenu ? <FiX size={18} /> : <FiUser size={18} />}
           </button>
         </div>
 

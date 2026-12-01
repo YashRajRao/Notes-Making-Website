@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import {
   FiEdit2,
   FiTrash2,
@@ -166,6 +166,7 @@ const PremiumInlineStatusDropdown = ({ value, onChange, disabled = false, onClic
 const TopicCard = ({
   subject = null,
   topic,
+  navigationTarget,
   onEdit,
   onDelete,
   onUpdateStatus,
@@ -177,6 +178,9 @@ const TopicCard = ({
   disabled = false,
 }) => {
   const [isExpanded, setIsExpanded] = useState(false);
+  const cardRef = useRef(null);
+  const pendingConcept = useRef(null);
+  const pendingScrollTimer = useRef(null);
   const [sidebarVisible, setSidebarVisible] = useState(false);
   const [activeConceptId, setActiveConceptId] = useState(null);
   const [isMobile, setIsMobile] = useState(false);
@@ -201,6 +205,31 @@ const TopicCard = ({
     return () => window.removeEventListener('resize', checkMobile);
   }, [isExpanded, concepts.length]);
 
+  const registerNavigableConcept = useCallback((conceptId, element) => {
+    registerConcept(conceptId, element);
+    if (element && pendingConcept.current === conceptId) {
+      window.clearTimeout(pendingScrollTimer.current);
+      pendingScrollTimer.current = window.setTimeout(() => {
+        if (pendingConcept.current === conceptId && scrollToConcept(conceptId)) pendingConcept.current = null;
+      }, 250);
+    }
+  }, [registerConcept, scrollToConcept]);
+
+  useEffect(() => {
+    if (!navigationTarget) return undefined;
+    setIsExpanded(true);
+    setActiveConceptId(navigationTarget.conceptId || null);
+    pendingConcept.current = navigationTarget.conceptId || null;
+    const timer = window.setTimeout(() => {
+      if (navigationTarget.conceptId) {
+        if (scrollToConcept(navigationTarget.conceptId)) pendingConcept.current = null;
+      } else {
+        cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }, 350);
+    return () => { window.clearTimeout(timer); window.clearTimeout(pendingScrollTimer.current); pendingConcept.current = null; };
+  }, [navigationTarget, scrollToConcept]);
+
   const handleConceptSelect = (conceptId) => {
     setActiveConceptId(conceptId);
     scrollToConcept(conceptId);
@@ -217,7 +246,7 @@ const TopicCard = ({
   };
 
   return (
-    <div
+    <div ref={cardRef}
       className={`group bg-white rounded-xl border transition-all duration-200 ${
         isExpanded
           ? 'border-slate-300 shadow-sm'
@@ -366,7 +395,7 @@ const TopicCard = ({
                       .map((concept, index) => (
                         <motion.div
                           key={concept.id}
-                          ref={(el) => registerConcept(concept.id, el)}
+                          ref={(el) => registerNavigableConcept(concept.id, el)}
                           initial={{ opacity: 0, y: 8 }}
                           animate={{ opacity: 1, y: 0 }}
                           exit={{ opacity: 0, y: -8 }}
@@ -386,7 +415,7 @@ const TopicCard = ({
                             onDelete={onDeleteConcept}
                             onAddConcept={onAddNestedConcept}
                             onView={onViewConcept}
-                            registerConcept={registerConcept}
+                            registerConcept={registerNavigableConcept}
                             activeConceptId={activeConceptId}
                             allConcepts={concepts}
                             disabled={disabled}

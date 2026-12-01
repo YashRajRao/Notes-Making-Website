@@ -146,7 +146,9 @@ export const useConceptNavigation = (activeConceptId) => {
       setTimeout(() => {
         element.classList.remove('highlight-flash');
       }, 2000);
+      return true;
     }
+    return false;
   }, []);
 
   // Auto-scroll to active concept

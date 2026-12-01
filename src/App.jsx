@@ -143,11 +143,14 @@
 // }
 
 // export default App; 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import ErrorBoundary from './components/Common/ErrorBoundary';
 import Header from './components/Layout/Header';
+import WorkspaceSidebar from './components/Layout/WorkspaceSidebar';
+import WorkspaceAnalytics from './components/Notes/WorkspaceAnalytics';
+import { useWorkspaceNavigation } from './hooks/useWorkspaceNavigation';
 import Breadcrumb from './components/Layout/Breadcrumb';
 import SubjectsView from './components/Notes/SubjectsView';
 import TopicsView from './components/Notes/TopicsView';
@@ -161,16 +164,26 @@ function AppContent() {
   const [showLogin, setShowLogin] = useState(true);
   const [selectedSubject, setSelectedSubject] = useState(null);
   const [breadcrumbPath, setBreadcrumbPath] = useState([]);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [showAnalytics, setShowAnalytics] = useState(false);
+  const [navigationTarget, setNavigationTarget] = useState(null);
+  const { data: workspaceData, loading: workspaceLoading, error: workspaceError } = useWorkspaceNavigation(currentUser?.uid);
+  const closeSidebar = useCallback(() => setSidebarOpen(false), []);
 
   useEffect(() => {
     setSelectedSubject(null);
     setBreadcrumbPath([]);
     setShowLogin(true);
+    setSidebarOpen(false);
+    setShowAnalytics(false);
+    setNavigationTarget(null);
   }, [currentUser?.uid]);
 
   const handleSelectSubject = (subject) => {
     try {
       setSelectedSubject(subject);
+      setShowAnalytics(false);
+      setNavigationTarget(null);
       setBreadcrumbPath([
         {
           id: subject.id,
@@ -185,12 +198,21 @@ function AppContent() {
     }
   };
 
+  const handleWorkspaceNavigate = (subject, topic, concept) => {
+    setShowAnalytics(false);
+    setSelectedSubject(subject);
+    setBreadcrumbPath([{ id: subject.id, name: subject.title, icon: subject.icon, type: 'subject' }]);
+    setNavigationTarget({ subjectId: subject.id, topicId: topic?.id, conceptId: concept?.id });
+  };
+
   const handleNavigate = (item) => {
     try {
       if (!item) {
         // Navigate to home
         setSelectedSubject(null);
         setBreadcrumbPath([]);
+        setShowAnalytics(false);
+        setNavigationTarget(null);
         console.log('[App] Navigated to home');
       } else if (item.type === 'subject') {
         // Navigate to subject
@@ -198,6 +220,8 @@ function AppContent() {
           prev?.id === item.id ? prev : { id: item.id, title: item.name, icon: item.icon }
         );
         setBreadcrumbPath([item]);
+        setShowAnalytics(false);
+        setNavigationTarget(null);
         console.log('[App] Navigated to subject:', item.id);
       }
     } catch (error) {
@@ -209,6 +233,8 @@ function AppContent() {
     try {
       setSelectedSubject(null);
       setBreadcrumbPath([]);
+      setShowAnalytics(false);
+      setNavigationTarget(null);
       console.log('[App] Navigated back to subjects');
     } catch (error) {
       console.error('[App] Error going back:', error);
@@ -234,18 +260,23 @@ function AppContent() {
   return (
     <ErrorBoundary>
       <div className="min-h-screen bg-[#FAFAFA] text-slate-900">
-        <Header />
-        
+        <Header onOpenWorkspace={() => setSidebarOpen(true)} />
+        <WorkspaceSidebar open={sidebarOpen} onClose={closeSidebar} data={workspaceData} loading={workspaceLoading} error={workspaceError}
+          onNavigate={handleWorkspaceNavigate} onHome={handleBack} onAnalytics={() => setShowAnalytics(true)}
+          selection={showAnalytics ? null : navigationTarget} analyticsActive={showAnalytics} />
+
         <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7">
-          {breadcrumbPath.length > 0 && (
+          {!showAnalytics && breadcrumbPath.length > 0 && (
             <Breadcrumb path={breadcrumbPath} onNavigate={handleNavigate} />
           )}
 
           <ErrorBoundary>
-            {!selectedSubject ? (
+            {showAnalytics ? (
+              <WorkspaceAnalytics data={workspaceData} loading={workspaceLoading} error={workspaceError} onBack={handleBack} />
+            ) : !selectedSubject ? (
               <SubjectsView onSelectSubject={handleSelectSubject} />
             ) : (
-              <TopicsView subject={selectedSubject} onBack={handleBack} />
+              <TopicsView key={selectedSubject.id} subject={selectedSubject} onBack={handleBack} navigationTarget={navigationTarget} />
             )}
           </ErrorBoundary>
         </main>
