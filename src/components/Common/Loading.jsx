@@ -36,7 +36,6 @@
 // };
 
 // export default Loading; 
-import { motion } from 'framer-motion';
 
 const Loading = ({ message = 'Loading...', size = 'lg', fullScreen = true }) => {
   const sizes = {
@@ -48,10 +47,9 @@ const Loading = ({ message = 'Loading...', size = 'lg', fullScreen = true }) => 
 
   const content = (
     <>
-      <motion.div
-        animate={{ rotate: 360 }}
-        transition={{ duration: 0.85, repeat: Infinity, ease: 'linear' }}
-        className={`${sizes[size] || sizes.lg} border-slate-200 border-t-slate-900 rounded-full mb-3.5`}
+      <div
+        aria-hidden="true"
+        className={`${sizes[size] || sizes.lg} animate-spin motion-reduce:animate-none border-slate-200 border-t-slate-900 rounded-full mb-3.5`}
       />
 
       <p className="text-slate-900 font-semibold text-sm tracking-tight">
