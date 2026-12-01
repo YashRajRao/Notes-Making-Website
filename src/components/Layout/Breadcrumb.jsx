@@ -62,6 +62,7 @@ import {
   FiTarget,
   FiAward,
 } from 'react-icons/fi';
+import { motion, AnimatePresence } from 'framer-motion';
 
 const iconMap = {
   FiBook,

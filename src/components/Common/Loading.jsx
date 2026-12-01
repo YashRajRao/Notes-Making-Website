@@ -36,6 +36,8 @@
 // };
 
 // export default Loading; 
+import { motion } from 'framer-motion';
+
 const Loading = ({ message = 'Loading...', size = 'lg', fullScreen = true }) => {
   const sizes = {
     sm: 'h-6 w-6 border-2',

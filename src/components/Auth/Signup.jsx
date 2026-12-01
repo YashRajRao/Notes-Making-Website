@@ -178,6 +178,7 @@ import { useState } from 'react';
 import { FiUser, FiMail, FiLock, FiEye, FiEyeOff, FiUserPlus } from 'react-icons/fi';
 import { useAuth } from '../../context/AuthContext';
 import toast from 'react-hot-toast';
+import { motion } from 'framer-motion';
 
 const Signup = ({ onToggle }) => {
   const [formData, setFormData] = useState({
