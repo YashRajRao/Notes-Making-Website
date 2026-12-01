@@ -294,54 +294,70 @@
 // };
 
 // export default ImageGallery; 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useDropzone } from 'react-dropzone';
 import { FiImage, FiX, FiZoomIn, FiTrash2, FiLink } from 'react-icons/fi';
 import { useUpload } from '../../hooks/useUpload';
 import toast from 'react-hot-toast';
 import { motion, AnimatePresence } from 'framer-motion';
 
-const ImageGallery = ({ images = [], onImagesChange }) => {
+const ImageGallery = ({ images = [], onImagesChange, onUploadChange, onDraftChange }) => {
   const { uploadToCloudinary, uploading, progress } = useUpload();
   const [localImages, setLocalImages] = useState(images);
+  const imagesRef = useRef(images);
+  const uploadingRef = useRef(false);
+  const [batchUploading, setBatchUploading] = useState(false);
   const [selectedImage, setSelectedImage] = useState(null);
   const [showUrlInput, setShowUrlInput] = useState(false);
   const [imageUrl, setImageUrl] = useState('');
 
   useEffect(() => {
     setLocalImages(images);
+    imagesRef.current = images;
   }, [images]);
 
+  useEffect(() => { onDraftChange?.(!!imageUrl.trim()); }, [imageUrl, onDraftChange]);
+
   const onDrop = async (acceptedFiles) => {
-    if (acceptedFiles.length === 0) return;
+    if (acceptedFiles.length === 0 || uploadingRef.current) return;
+    uploadingRef.current = true;
+    setBatchUploading(true);
+    onUploadChange?.(1);
+    try {
+      const uploadPromises = acceptedFiles.map(async (file) => {
+        const result = await uploadToCloudinary(file, 'image');
+        if (result) {
+          return {
+            url: result.url,
+            publicId: result.publicId,
+            caption: '',
+            uploadedAt: new Date().toISOString(),
+            width: 0,
+            height: 0,
+          };
+        }
+        return null;
+      });
 
-    const uploadPromises = acceptedFiles.map(async (file) => {
-      const result = await uploadToCloudinary(file, 'image');
-      if (result) {
-        return {
-          url: result.url,
-          publicId: result.publicId,
-          caption: '',
-          uploadedAt: new Date().toISOString(),
-          width: 0,
-          height: 0,
-        };
-      }
-      return null;
-    });
+      const uploadedImages = await Promise.all(uploadPromises);
+      const validImages = uploadedImages.filter((img) => img !== null);
 
-    const uploadedImages = await Promise.all(uploadPromises);
-    const validImages = uploadedImages.filter((img) => img !== null);
+      if (validImages.length === 0) return;
 
-    if (validImages.length === 0) return;
-
-    const updatedImages = [...localImages, ...validImages];
-    setLocalImages(updatedImages);
-    onImagesChange(updatedImages);
+      const updatedImages = [...imagesRef.current, ...validImages];
+      setLocalImages(updatedImages);
+      imagesRef.current = updatedImages;
+      onImagesChange(updatedImages);
+    } finally {
+      uploadingRef.current = false;
+      setBatchUploading(false);
+      onUploadChange?.(-1);
+    }
   };
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
+    disabled: batchUploading,
     accept: {
       'image/*': ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg'],
     },
@@ -377,6 +393,7 @@ const ImageGallery = ({ images = [], onImagesChange }) => {
     };
 
     const updatedImages = [...localImages, newImage];
+    imagesRef.current = updatedImages;
     setLocalImages(updatedImages);
     onImagesChange(updatedImages);
     setImageUrl('');
@@ -386,6 +403,7 @@ const ImageGallery = ({ images = [], onImagesChange }) => {
 
   const removeImage = (index) => {
     const updatedImages = localImages.filter((_, i) => i !== index);
+    imagesRef.current = updatedImages;
     setLocalImages(updatedImages);
     onImagesChange(updatedImages);
     toast.success('Image removed');
@@ -395,38 +413,48 @@ const ImageGallery = ({ images = [], onImagesChange }) => {
     const updatedImages = localImages.map((item, i) =>
       i === index ? { ...item, caption } : item
     );
+    imagesRef.current = updatedImages;
     setLocalImages(updatedImages);
     onImagesChange(updatedImages);
   };
 
   const handlePaste = async (e) => {
     const items = e.clipboardData?.items;
-    if (!items) return;
-
-    const pastedImages = [];
-    for (let i = 0; i < items.length; i++) {
-      if (items[i].type.indexOf('image') !== -1) {
-        const blob = items[i].getAsFile();
-        if (blob) {
-          const result = await uploadToCloudinary(blob, 'image');
-          if (result) {
-            pastedImages.push({
-              url: result.url,
-              publicId: result.publicId,
-              caption: '',
-              uploadedAt: new Date().toISOString(),
-              width: 0,
-              height: 0,
-            });
+    if (!items || uploadingRef.current || !Array.from(items).some((item) => item.type.startsWith('image/'))) return;
+    uploadingRef.current = true;
+    setBatchUploading(true);
+    onUploadChange?.(1);
+    try {
+      const pastedImages = [];
+      for (let i = 0; i < items.length; i++) {
+        if (items[i].type.indexOf('image') !== -1) {
+          const blob = items[i].getAsFile();
+          if (blob) {
+            const result = await uploadToCloudinary(blob, 'image');
+            if (result) {
+              pastedImages.push({
+                url: result.url,
+                publicId: result.publicId,
+                caption: '',
+                uploadedAt: new Date().toISOString(),
+                width: 0,
+                height: 0,
+              });
+            }
           }
         }
       }
-    }
 
-    if (pastedImages.length > 0) {
-      const updatedImages = [...localImages, ...pastedImages];
-      setLocalImages(updatedImages);
-      onImagesChange(updatedImages);
+      if (pastedImages.length > 0) {
+        const updatedImages = [...imagesRef.current, ...pastedImages];
+        setLocalImages(updatedImages);
+        imagesRef.current = updatedImages;
+        onImagesChange(updatedImages);
+      }
+    } finally {
+      uploadingRef.current = false;
+      setBatchUploading(false);
+      onUploadChange?.(-1);
     }
   };
 
@@ -451,7 +479,7 @@ const ImageGallery = ({ images = [], onImagesChange }) => {
               }`} />
             </div>
 
-            {uploading ? (
+            {uploading || batchUploading ? (
               <div className="space-y-3">
                 <p className="text-gray-900 font-semibold text-sm">Uploading...</p>
                 <div className="w-full max-w-xs mx-auto bg-gray-200 rounded-full h-2 overflow-hidden">

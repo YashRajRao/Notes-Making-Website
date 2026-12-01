@@ -324,7 +324,7 @@
 // };
 
 // export default CodeSnippetManager; 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { FiPlus, FiCode, FiAlertCircle } from 'react-icons/fi';
 import CodeSnippetCard from './CodeSnippetCard';
 import toast from 'react-hot-toast';
@@ -356,7 +356,7 @@ const SUPPORTED_LANGUAGES = [
   { value: 'xml', label: 'XML', icon: '📰' },
 ];
 
-const CodeSnippetManager = ({ snippets = [], onSnippetsChange }) => {
+const CodeSnippetManager = ({ snippets = [], onSnippetsChange, onDraftChange }) => {
   const [showAddForm, setShowAddForm] = useState(false);
   const [newSnippet, setNewSnippet] = useState({
     title: '',
@@ -365,6 +365,8 @@ const CodeSnippetManager = ({ snippets = [], onSnippetsChange }) => {
     description: '',
   });
   const [errors, setErrors] = useState({});
+
+  useEffect(() => { onDraftChange?.(!!(newSnippet.title.trim() || newSnippet.code.trim() || newSnippet.description.trim())); }, [newSnippet, onDraftChange]);
 
   // Validation
   const validateSnippet = () => {

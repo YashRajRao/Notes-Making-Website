@@ -169,52 +169,66 @@
 // };
 
 // export default FileUploader; 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useDropzone } from 'react-dropzone';
 import { FiUpload, FiFile, FiX, FiDownload, FiTrash2 } from 'react-icons/fi';
 import { useUpload } from '../../hooks/useUpload';
 import toast from 'react-hot-toast';
 import { motion, AnimatePresence } from 'framer-motion';
 
-const FileUploader = ({ files = [], onFilesChange }) => {
+const FileUploader = ({ files = [], onFilesChange, onUploadChange }) => {
   const { uploadToCloudinary, uploading, progress } = useUpload();
   const [localFiles, setLocalFiles] = useState(files);
+  const filesRef = useRef(files);
+  const uploadingRef = useRef(false);
+  const [batchUploading, setBatchUploading] = useState(false);
 
   useEffect(() => {
     setLocalFiles(files);
+    filesRef.current = files;
   }, [files]);
 
   const onDrop = async (acceptedFiles) => {
-    if (acceptedFiles.length === 0) return;
+    if (acceptedFiles.length === 0 || uploadingRef.current) return;
+    uploadingRef.current = true;
+    setBatchUploading(true);
+    onUploadChange?.(1);
+    try {
+      const uploadPromises = acceptedFiles.map(async (file) => {
+        const result = await uploadToCloudinary(file, 'raw');
+        if (result) {
+          return {
+            name: file.name,
+            url: result.url,
+            publicId: result.publicId,
+            size: result.bytes,
+            type: file.type,
+            format: result.format,
+            uploadedAt: new Date().toISOString(),
+          };
+        }
+        return null;
+      });
 
-    const uploadPromises = acceptedFiles.map(async (file) => {
-      const result = await uploadToCloudinary(file, 'raw');
-      if (result) {
-        return {
-          name: file.name,
-          url: result.url,
-          publicId: result.publicId,
-          size: result.bytes,
-          type: file.type,
-          format: result.format,
-          uploadedAt: new Date().toISOString(),
-        };
-      }
-      return null;
-    });
+      const uploadedFiles = await Promise.all(uploadPromises);
+      const validFiles = uploadedFiles.filter((f) => f !== null);
 
-    const uploadedFiles = await Promise.all(uploadPromises);
-    const validFiles = uploadedFiles.filter((f) => f !== null);
+      if (validFiles.length === 0) return;
 
-    if (validFiles.length === 0) return;
-
-    const updatedFiles = [...localFiles, ...validFiles];
-    setLocalFiles(updatedFiles);
-    onFilesChange(updatedFiles);
+      const updatedFiles = [...filesRef.current, ...validFiles];
+      setLocalFiles(updatedFiles);
+      filesRef.current = updatedFiles;
+      onFilesChange(updatedFiles);
+    } finally {
+      uploadingRef.current = false;
+      setBatchUploading(false);
+      onUploadChange?.(-1);
+    }
   };
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
+    disabled: batchUploading,
     accept: {
       'application/pdf': ['.pdf'],
       'application/msword': ['.doc'],
@@ -231,6 +245,7 @@ const FileUploader = ({ files = [], onFilesChange }) => {
 
   const removeFile = (index) => {
     const updatedFiles = localFiles.filter((_, i) => i !== index);
+    filesRef.current = updatedFiles;
     setLocalFiles(updatedFiles);
     onFilesChange(updatedFiles);
     toast.success('File removed');
@@ -276,7 +291,7 @@ const FileUploader = ({ files = [], onFilesChange }) => {
             }`} />
           </div>
 
-          {uploading ? (
+          {uploading || batchUploading ? (
             <div className="w-full max-w-xs space-y-3">
               <p className="text-gray-900 font-semibold text-sm sm:text-base">Uploading files...</p>
               <div className="w-full bg-gray-200 rounded-full h-2 overflow-hidden">

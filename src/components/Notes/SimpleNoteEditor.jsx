@@ -1,10 +1,9 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useImperativeHandle, forwardRef } from 'react';
 import FileUploader from './FileUploader';
 import ImageGallery from './ImageGallery';
 import LinkManager from './LinkManager';
 import CodeSnippetManager from './CodeSinppetManager';
 import {
-  FiSave,
   FiBold,
   FiItalic,
   FiUnderline,
@@ -22,6 +21,7 @@ import {
   FiInfo,
 } from 'react-icons/fi';
 import toast from 'react-hot-toast';
+import { createConceptContent } from '../../utils/conceptContent';
 import { motion } from 'framer-motion';
 import {
   convertNoteToEditorHtml,
@@ -49,15 +49,24 @@ const EDITOR_SURFACE_CLASSES = [
   '[&_hr]:my-2 [&_hr]:border-gray-200',
 ].join(' ');
 
-const SimpleNoteEditor = ({
+const EMPTY_ITEMS = [];
+const EMPTY_METADATA = {};
+
+const SimpleNoteEditor = forwardRef(function SimpleNoteEditor({
   initialContent = '',
-  initialImages = [],
-  initialFiles = [],
-  initialLinks = [],
-  initialCodeSnippets = [],
-  onSave,
-  onCancel,
-}) => {
+  initialImages = EMPTY_ITEMS,
+  initialFiles = EMPTY_ITEMS,
+  initialLinks = EMPTY_ITEMS,
+  initialCodeSnippets = EMPTY_ITEMS,
+  initialMetadata = EMPTY_METADATA,
+  initialNote = null,
+  onDirtyChange,
+  onUploadCountChange,
+  disabled = false,
+  formId,
+  submitLabel,
+  canSubmit,
+}, ref) {
   const [content, setContent] = useState(() => convertNoteToEditorHtml(initialContent));
   const [plainDraft, setPlainDraft] = useState(() => extractPlainTextFromNote(initialContent));
   const [editorMode, setEditorMode] = useState('visual');
@@ -67,34 +76,12 @@ const SimpleNoteEditor = ({
   const [links, setLinks] = useState(initialLinks);
   const [codeSnippets, setCodeSnippets] = useState(initialCodeSnippets);
   const [activeTab, setActiveTab] = useState('editor');
-  const [saving, setSaving] = useState(false);
-  const [hasChanges, setHasChanges] = useState(false);
+  const saving = disabled;
+  const [drafts, setDrafts] = useState({ image: false, link: false, code: false });
+  const pendingUploads = useRef(0);
 
   const editorRef = useRef(null);
   const hydratedHtmlRef = useRef('');
-
-  const logOperation = (operation, data) => {
-    if (import.meta.env.DEV) {
-      console.log(`[SimpleNoteEditor] ${operation}:`, {
-        timestamp: new Date().toISOString(),
-        ...data,
-      });
-    }
-  };
-
-  useEffect(() => {
-    const normalizedHtml = convertNoteToEditorHtml(initialContent);
-    setContent(normalizedHtml);
-    setPlainDraft(extractPlainTextFromNote(initialContent));
-    hydratedHtmlRef.current = normalizedHtml;
-    if (editorRef.current && editorRef.current.innerHTML !== normalizedHtml) {
-      editorRef.current.innerHTML = normalizedHtml;
-    }
-    if (initialImages.length > 0) setImages(initialImages);
-    if (initialFiles.length > 0) setFiles(initialFiles);
-    if (initialLinks.length > 0) setLinks(initialLinks);
-    if (initialCodeSnippets.length > 0) setCodeSnippets(initialCodeSnippets);
-  }, [initialContent, initialImages, initialFiles, initialLinks, initialCodeSnippets]);
 
   useEffect(() => {
     if (activeTab === 'editor' && editorMode === 'visual' && editorRef.current) {
@@ -103,7 +90,7 @@ const SimpleNoteEditor = ({
       } catch {
         // Ignore unsupported browser command
       }
-      if (editorRef.current.innerHTML !== hydratedHtmlRef.current) {
+      if (editorRef.current.innerHTML !== content) {
         editorRef.current.innerHTML = content || '';
         hydratedHtmlRef.current = content || '';
       }
@@ -114,39 +101,37 @@ const SimpleNoteEditor = ({
   const wordCount = plainText ? plainText.split(/\s+/).filter(Boolean).length : 0;
   const charCount = plainText.length;
 
-  useEffect(() => {
-    const baselineHtml = convertNoteToEditorHtml(initialContent);
-    const currentNormalized =
-      editorMode === 'visual'
-        ? sanitizeNoteHtml(content)
-        : convertNoteToEditorHtml(plainDraft);
-    const hasContentChanges = currentNormalized !== baselineHtml;
-    const hasImagesChanges = JSON.stringify(images) !== JSON.stringify(initialImages);
-    const hasFilesChanges = JSON.stringify(files) !== JSON.stringify(initialFiles);
-    const hasLinksChanges = JSON.stringify(links) !== JSON.stringify(initialLinks);
-    const hasCodeSnippetsChanges = JSON.stringify(codeSnippets) !== JSON.stringify(initialCodeSnippets);
+  const baselineHtml = convertNoteToEditorHtml(initialContent);
+  const currentNormalized = editorMode === 'visual' ? sanitizeNoteHtml(content) : convertNoteToEditorHtml(plainDraft);
+  const hasChanges = currentNormalized !== baselineHtml ||
+    JSON.stringify(images) !== JSON.stringify(initialImages) ||
+    JSON.stringify(files) !== JSON.stringify(initialFiles) ||
+    JSON.stringify(links) !== JSON.stringify(initialLinks) ||
+    JSON.stringify(codeSnippets) !== JSON.stringify(initialCodeSnippets) ||
+    Object.values(drafts).some(Boolean);
 
-    setHasChanges(
-      hasContentChanges ||
-        hasImagesChanges ||
-        hasFilesChanges ||
-        hasLinksChanges ||
-        hasCodeSnippetsChanges
-    );
-  }, [
-    content,
-    plainDraft,
-    editorMode,
-    images,
-    files,
-    links,
-    codeSnippets,
-    initialContent,
-    initialImages,
-    initialFiles,
-    initialLinks,
-    initialCodeSnippets,
-  ]);
+  useEffect(() => { onDirtyChange?.(hasChanges); }, [hasChanges, onDirtyChange]);
+  const setImageDraft = useCallback((value) => setDrafts((old) => ({ ...old, image: value })), []);
+  const setLinkDraft = useCallback((value) => setDrafts((old) => ({ ...old, link: value })), []);
+  const setCodeDraft = useCallback((value) => setDrafts((old) => ({ ...old, code: value })), []);
+  const changeUploadCount = useCallback((delta) => {
+    pendingUploads.current = Math.max(0, pendingUploads.current + delta);
+    onUploadCountChange?.(pendingUploads.current);
+  }, [onUploadCountChange]);
+
+  useImperativeHandle(ref, () => ({
+    isDirty: () => hasChanges,
+    isUploading: () => pendingUploads.current > 0,
+    getContent: () => {
+      if (pendingUploads.current) throw new Error('Please wait for uploads to finish.');
+      if (Object.values(drafts).some(Boolean)) throw new Error('Please add or cancel the unfinished image URL, link, or code snippet first.');
+      if (!hasChanges && initialNote) return initialNote;
+      const html = editorMode === 'visual'
+        ? sanitizeNoteHtml(editorRef.current?.innerHTML ?? content)
+        : convertNoteToEditorHtml(plainDraft, { smartHeadings: false });
+      return createConceptContent({ html, plainText: extractPlainTextFromNote(html), images, files, links, codeSnippets, metadata: initialMetadata });
+    },
+  }), [hasChanges, drafts, initialNote, editorMode, content, plainDraft, images, files, links, codeSnippets, initialMetadata]);
 
   const syncFromVisualDom = useCallback(() => {
     if (!editorRef.current) return;
@@ -302,120 +287,6 @@ const SimpleNoteEditor = ({
     );
   };
 
-  const validateData = () => {
-    if (!hasAnyContent()) {
-      toast.error('Please add some content, images, files, links, or code snippets');
-      return false;
-    }
-
-    if (images && images.length > 0) {
-      const invalidImages = images.filter((img) => !img.url || !img.url.trim());
-      if (invalidImages.length > 0) {
-        toast.error('Some images have invalid URLs');
-        logOperation('Validation Failed', { reason: 'Invalid image URLs', count: invalidImages.length });
-        return false;
-      }
-    }
-
-    if (files && files.length > 0) {
-      const invalidFiles = files.filter((file) => !file.url || !file.name);
-      if (invalidFiles.length > 0) {
-        toast.error('Some files are invalid');
-        logOperation('Validation Failed', { reason: 'Invalid files', count: invalidFiles.length });
-        return false;
-      }
-    }
-
-    if (links && links.length > 0) {
-      const invalidLinks = links.filter((link) => !link.url || !link.url.trim());
-      if (invalidLinks.length > 0) {
-        toast.error('Some links have invalid URLs');
-        logOperation('Validation Failed', { reason: 'Invalid links', count: invalidLinks.length });
-        return false;
-      }
-    }
-
-    if (codeSnippets && codeSnippets.length > 0) {
-      const invalidSnippets = codeSnippets.filter((snippet) => !snippet.title || !snippet.code);
-      if (invalidSnippets.length > 0) {
-        toast.error('Some code snippets are incomplete');
-        logOperation('Validation Failed', { reason: 'Invalid code snippets', count: invalidSnippets.length });
-        return false;
-      }
-    }
-
-    return true;
-  };
-
-  const handleSave = async () => {
-    if (saving) return;
-    if (!validateData()) return;
-
-    setSaving(true);
-
-    try {
-      const rawHtmlToSave =
-        editorMode === 'visual'
-          ? sanitizeNoteHtml(editorRef.current?.innerHTML || content)
-          : convertNoteToEditorHtml(plainDraft, { smartHeadings: false });
-
-      const finalPlain = extractPlainTextFromNote(rawHtmlToSave);
-      const savedContentString = finalPlain ? rawHtmlToSave : '';
-
-      const noteData = {
-        content: savedContentString,
-        images: images || [],
-        files: files || [],
-        links: links || [],
-        codeSnippets: codeSnippets || [],
-        metadata: {
-          wordCount: finalPlain ? finalPlain.split(/\s+/).filter(Boolean).length : 0,
-          characterCount: finalPlain.length,
-          imagesCount: images.length,
-          filesCount: files.length,
-          linksCount: links.length,
-          codeSnippetsCount: codeSnippets.length,
-          lastModified: new Date().toISOString(),
-        },
-      };
-
-      const sizeInBytes = new Blob([JSON.stringify(noteData)]).size;
-      const sizeKB = Math.round(sizeInBytes / 1024);
-
-      if (sizeInBytes > 900000) {
-        throw new Error(
-          `Content too large (${sizeKB}KB). Maximum is 900KB. Please reduce images, files, or code snippets.`
-        );
-      }
-
-      await onSave(noteData);
-
-      logOperation('Save Success', {
-        imagesCount: images.length,
-        filesCount: files.length,
-        linksCount: links.length,
-        codeSnippetsCount: codeSnippets.length,
-        sizeKB,
-      });
-    } catch (error) {
-      console.error('[SimpleNoteEditor] Save error:', error);
-      logOperation('Save Error', { error: error.message });
-      toast.error(error.message || 'Failed to save content');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleCancel = () => {
-    if (hasChanges) {
-      if (window.confirm('You have unsaved changes. Are you sure you want to cancel?')) {
-        onCancel();
-      }
-    } else {
-      onCancel();
-    }
-  };
-
   const tabs = [
     {
       id: 'editor',
@@ -460,7 +331,7 @@ const SimpleNoteEditor = ({
   const preventFocusLoss = (e) => e.preventDefault();
 
   return (
-    <div
+    <fieldset disabled={disabled}
       className={
         isExpanded
           ? 'fixed inset-2 sm:inset-4 z-[60] bg-white rounded-xl shadow-2xl flex flex-col overflow-hidden border border-slate-200'
@@ -761,7 +632,7 @@ const SimpleNoteEditor = ({
           </div>
         )}
 
-        {activeTab === 'images' && (
+        <div hidden={activeTab !== 'images'}>
           <div>
             <div className="mb-3">
               <h4 className="font-semibold text-slate-900 flex items-center gap-2 text-xs sm:text-sm">
@@ -777,11 +648,11 @@ const SimpleNoteEditor = ({
                 Upload images to include in your concept notes
               </p>
             </div>
-            <ImageGallery images={images} onImagesChange={setImages} />
+            <ImageGallery images={images} onImagesChange={setImages} onUploadChange={changeUploadCount} onDraftChange={setImageDraft} />
           </div>
-        )}
+        </div>
 
-        {activeTab === 'files' && (
+        <div hidden={activeTab !== 'files'}>
           <div>
             <div className="mb-3">
               <h4 className="font-semibold text-slate-900 flex items-center gap-2 text-xs sm:text-sm">
@@ -797,11 +668,11 @@ const SimpleNoteEditor = ({
                 Attach PDFs, documents, and reference files
               </p>
             </div>
-            <FileUploader files={files} onFilesChange={setFiles} />
+            <FileUploader files={files} onFilesChange={setFiles} onUploadChange={changeUploadCount} />
           </div>
-        )}
+        </div>
 
-        {activeTab === 'links' && (
+        <div hidden={activeTab !== 'links'}>
           <div>
             <div className="mb-3">
               <h4 className="font-semibold text-slate-900 flex items-center gap-2 text-xs sm:text-sm">
@@ -817,11 +688,11 @@ const SimpleNoteEditor = ({
                 Add useful links and online resources
               </p>
             </div>
-            <LinkManager links={links} onLinksChange={setLinks} />
+            <LinkManager links={links} onLinksChange={setLinks} onDraftChange={setLinkDraft} />
           </div>
-        )}
+        </div>
 
-        {activeTab === 'code' && (
+        <div hidden={activeTab !== 'code'}>
           <div>
             <div className="mb-3">
               <h4 className="font-semibold text-slate-900 flex items-center gap-2 text-xs sm:text-sm">
@@ -840,50 +711,25 @@ const SimpleNoteEditor = ({
             <CodeSnippetManager
               snippets={codeSnippets}
               onSnippetsChange={setCodeSnippets}
+              onDraftChange={setCodeDraft}
             />
           </div>
-        )}
+        </div>
       </div>
 
-      <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 p-3 sm:p-3.5 bg-slate-50/80 border-t border-slate-200/80">
-        <button
-          type="button"
-          onClick={handleCancel}
-          disabled={saving}
-          className="h-9 px-4 bg-white border border-slate-200 text-slate-700 rounded-lg hover:bg-slate-50 transition-colors font-medium disabled:opacity-50 text-xs sm:text-sm cursor-pointer"
-        >
-          Cancel
-        </button>
-        <button
-          type="button"
-          onClick={handleSave}
-          disabled={saving || !hasAnyContent()}
-          className="flex-1 sm:flex-initial h-9 flex items-center justify-center gap-1.5 px-4 bg-slate-900 text-white rounded-lg hover:bg-slate-800 transition-colors font-medium shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed text-xs sm:text-sm cursor-pointer"
-        >
-          {saving ? (
-            <>
-              <div className="animate-spin rounded-full h-3.5 w-3.5 border-2 border-white/30 border-t-white" />
-              <span>Saving...</span>
-            </>
-          ) : (
-            <>
-              <FiSave size={14} />
-              <span>Save Content</span>
-            </>
-          )}
-        </button>
-      </div>
-
+      {isExpanded && <div className="flex justify-end border-t border-slate-200 bg-white p-3">
+        <button type="submit" form={formId} disabled={!canSubmit} className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50">{submitLabel}</button>
+      </div>}
       {!hasAnyContent() && (
         <div className="px-3.5 pb-3.5 bg-slate-50/80">
           <div className="p-2.5 bg-white border border-slate-200/80 rounded-lg text-xs text-slate-600 flex items-center gap-2">
             <FiInfo size={13} className="text-slate-400 flex-shrink-0" />
-            <span>Write or paste notes in Editor, or attach Images, Files, Links, or Code Snippets above to save.</span>
+            <span>Notes and attachments are optional. They will be saved with the concept.</span>
           </div>
         </div>
       )}
-    </div>
+    </fieldset>
   );
-};
+});
 
 export default SimpleNoteEditor;

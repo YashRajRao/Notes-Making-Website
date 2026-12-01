@@ -766,7 +766,7 @@ const SubjectsView = ({ onSelectSubject }) => {
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
-  const ITEMS_PER_PAGE = 6;
+  const ITEMS_PER_PAGE = 3;
 
   // Safe subjects filtering with memoization
   const filteredSubjects = useMemo(() => {
@@ -829,6 +829,10 @@ const SubjectsView = ({ onSelectSubject }) => {
   }, [filteredSubjects, currentPage]);
 
   const totalPages = Math.ceil(filteredSubjects.length / ITEMS_PER_PAGE);
+
+  useEffect(() => {
+    setCurrentPage((page) => Math.min(page, Math.max(1, totalPages)));
+  }, [totalPages]);
 
   // Reset to page 1 when filter/search changes
   useEffect(() => {

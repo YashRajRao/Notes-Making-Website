@@ -906,7 +906,7 @@ const TopicsView = ({ subject, onBack, navigationTarget }) => {
   
   const [currentPage, setCurrentPage] = useState(1);
   const handledNavigation = useRef(null);
-  const ITEMS_PER_PAGE = 5;
+  const ITEMS_PER_PAGE = 2;
   
   const [selectedTopicId, setSelectedTopicId] = useState(null);
   const [conceptLevel, setConceptLevel] = useState(2);
@@ -946,6 +946,10 @@ const TopicsView = ({ subject, onBack, navigationTarget }) => {
   }, [filteredTopics, currentPage]);
 
   const totalPages = Math.ceil(filteredTopics.length / ITEMS_PER_PAGE);
+
+  useEffect(() => {
+    if (!topicsLoading) setCurrentPage((page) => Math.min(page, Math.max(1, totalPages)));
+  }, [totalPages, topicsLoading]);
 
   // Resolve sidebar jumps against the full, unfiltered topic list (including later pages).
   useEffect(() => {

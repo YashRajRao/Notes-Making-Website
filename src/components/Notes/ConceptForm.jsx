@@ -1,126 +1,34 @@
 
 // ==========================================
-import { useState, useEffect, useCallback } from 'react';
-import { FiX, FiSave, FiLoader, FiAlertCircle, FiCheckCircle, FiEdit2, FiLayers, FiFileText, FiImage, FiFile, FiLink, FiCode, FiCommand } from 'react-icons/fi';
+import { useState, useEffect, useCallback, useRef, useId } from 'react';
+import { FiX, FiSave, FiLoader, FiAlertCircle, FiEdit2, FiLayers, FiFileText, FiCommand } from 'react-icons/fi';
 import SimpleNoteEditor from './SimpleNoteEditor';
 import toast from 'react-hot-toast';
-import { motion, AnimatePresence } from 'framer-motion';
-import { extractPlainTextFromNote, parseStructuredNoteBlocks } from '../../utils/fileUtils';
-
-const renderPreviewBlocks = (rawContent) => {
-  const blocks = parseStructuredNoteBlocks(rawContent);
-  if (blocks.length === 0) return null;
-
-  return blocks.map((block, idx) => {
-    if (block.type === 'hr') {
-      return <hr key={idx} className="my-1.5 border-gray-200" />;
-    }
-    if (block.type === 'codeblock') {
-      return (
-        <pre key={idx} className="my-1 p-2 bg-slate-900 text-slate-100 rounded-lg font-mono text-xs overflow-x-auto">
-          <code>{block.code}</code>
-        </pre>
-      );
-    }
-    if (block.type === 'h1') {
-      return (
-        <h4 key={idx} className="text-sm sm:text-base font-extrabold text-slate-900 mt-2 first:mt-0 mb-0.5 pb-0.5 border-b border-indigo-200">
-          {block.plainText}
-        </h4>
-      );
-    }
-    if (block.type === 'h2') {
-      return (
-        <h5 key={idx} className="text-xs sm:text-sm font-bold text-slate-800 mt-1.5 first:mt-0 mb-0.5 pl-2 border-l-2 border-indigo-600">
-          {block.plainText}
-        </h5>
-      );
-    }
-    if (block.type === 'h3') {
-      return (
-        <h6 key={idx} className="text-xs sm:text-[13px] font-bold text-indigo-950 mt-1.5 first:mt-0 mb-0.5">
-          {block.plainText}
-        </h6>
-      );
-    }
-    if (block.type === 'ul') {
-      return (
-        <ul key={idx} className="list-disc pl-4 my-0.5 space-y-0.5 text-xs sm:text-sm text-slate-700">
-          {block.items.map((it, i) => (
-            <li key={i}>{it.plainText}</li>
-          ))}
-        </ul>
-      );
-    }
-    if (block.type === 'ol') {
-      return (
-        <ol key={idx} className="list-decimal pl-4 my-0.5 space-y-0.5 text-xs sm:text-sm text-slate-700">
-          {block.items.map((it, i) => (
-            <li key={i}>{it.plainText}</li>
-          ))}
-        </ol>
-      );
-    }
-    if (block.type === 'callout') {
-      return (
-        <div key={idx} className="my-1 pl-2.5 py-1 bg-amber-50 border-l-2 border-amber-500 rounded-r text-xs sm:text-sm text-slate-800">
-          {block.plainText}
-        </div>
-      );
-    }
-    return (
-      <p key={idx} className="text-xs sm:text-sm text-slate-700 my-0.5 leading-relaxed">
-        {block.plainText}
-      </p>
-    );
-  });
-};
-
+import { motion } from 'framer-motion';
 const ConceptForm = ({ concept, onSubmit, onClose, level, isLoading = false }) => {
-  const [formData, setFormData] = useState({
-    title: '',
-    description: '',
-  });
-  const [noteContent, setNoteContent] = useState(null);
-  const [showEditor, setShowEditor] = useState(false);
+  const [formData, setFormData] = useState(() => ({
+    title: concept?.title || '',
+    description: concept?.description || '',
+  }));
+  const initialContent = useRef(concept?.content && typeof concept.content === 'object' ? concept.content : null).current;
+  const editorRef = useRef(null);
+  const submitting = useRef(false);
+  const formId = useId();
+  const [editorDirty, setEditorDirty] = useState(false);
+  const [uploadCount, setUploadCount] = useState(0);
   const [localLoading, setLocalLoading] = useState(false);
   const [errors, setErrors] = useState({});
-  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
-
   const loading = isLoading || localLoading;
-
-  useEffect(() => {
-    if (concept) {
-      console.log('📝 [ConceptForm] Editing concept:', concept);
-      setFormData({
-        title: concept.title || '',
-        description: concept.description || '',
-      });
-      if (concept.content) {
-        console.log('📝 [ConceptForm] Existing content:', concept.content);
-        setNoteContent(concept.content);
-      }
-    }
-  }, [concept]);
-
-  useEffect(() => {
-    const hasChanges =
-      formData.title !== (concept?.title || '') ||
-      formData.description !== (concept?.description || '') ||
-      JSON.stringify(noteContent) !== JSON.stringify(concept?.content || null);
-
-    setHasUnsavedChanges(hasChanges);
-  }, [formData, noteContent, concept]);
+  const hasUnsavedChanges = editorDirty || formData.title !== (concept?.title || '') || formData.description !== (concept?.description || '');
 
   const handleClose = useCallback(() => {
-    if (hasUnsavedChanges && !loading) {
-      if (window.confirm('You have unsaved changes. Are you sure you want to close?')) {
-        onClose();
-      }
-    } else {
-      onClose();
+    if (loading || uploadCount > 0 || editorRef.current?.isUploading()) {
+      if (!loading) toast.error('Please wait for uploads to finish before closing.');
+      return;
     }
-  }, [hasUnsavedChanges, loading, onClose]);
+    if ((hasUnsavedChanges || editorRef.current?.isDirty()) && !window.confirm('You have unsaved changes. Are you sure you want to close?')) return;
+    onClose();
+  }, [hasUnsavedChanges, loading, onClose, uploadCount]);
 
   const validateForm = useCallback(() => {
     const newErrors = {};
@@ -149,57 +57,27 @@ const ConceptForm = ({ concept, onSubmit, onClose, level, isLoading = false }) =
       return;
     }
 
-    if (loading) return;
+    if (loading || submitting.current) return;
 
+    submitting.current = true;
     setLocalLoading(true);
 
     try {
+      if (!editorRef.current) throw new Error('Content editor is not ready. Please try again.');
       const conceptData = {
         title: formData.title.trim(),
         description: formData.description.trim(),
-        content: noteContent || null,
+        content: editorRef.current.getContent(),
       };
-
-      console.log('🚀 [ConceptForm] SUBMITTING:', {
-        title: conceptData.title,
-        hasContent: !!conceptData.content,
-        contentKeys: conceptData.content ? Object.keys(conceptData.content) : [],
-        content: conceptData.content,
-      });
-
-      if (conceptData.content) {
-        const contentCheck = {
-          hasText: !!(conceptData.content.content && conceptData.content.content.trim()),
-          hasImages: !!(conceptData.content.images && conceptData.content.images.length > 0),
-          hasFiles: !!(conceptData.content.files && conceptData.content.files.length > 0),
-          hasLinks: !!(conceptData.content.links && conceptData.content.links.length > 0),
-          hasCodeSnippets: !!(conceptData.content.codeSnippets && conceptData.content.codeSnippets.length > 0),
-        };
-
-        console.log('📦 [ConceptForm] Content breakdown:', contentCheck);
-
-        if (
-          !contentCheck.hasText &&
-          !contentCheck.hasImages &&
-          !contentCheck.hasFiles &&
-          !contentCheck.hasLinks &&
-          !contentCheck.hasCodeSnippets
-        ) {
-          console.warn('⚠️ [ConceptForm] Content object exists but is empty');
-          conceptData.content = null;
-        }
-      }
-
       await onSubmit(conceptData);
-
-      setHasUnsavedChanges(false);
     } catch (error) {
-      console.error('❌ [ConceptForm] Error saving concept:', error);
+      console.error('Error saving concept:', error);
       toast.error(error.message || 'Failed to save concept. Please try again.');
     } finally {
+      submitting.current = false;
       setLocalLoading(false);
     }
-  }, [validateForm, loading, formData.title, formData.description, noteContent, onSubmit]);
+  }, [validateForm, loading, formData.title, formData.description, onSubmit]);
 
   const handleInputChange = (field, value) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -209,56 +87,17 @@ const ConceptForm = ({ concept, onSubmit, onClose, level, isLoading = false }) =
     }
   };
 
-  const handleSaveNote = useCallback((content) => {
-    console.log('💾 [ConceptForm] Saving note content:', content);
-
-    if (!content || typeof content !== 'object') {
-      console.error('❌ [ConceptForm] Invalid content received:', content);
-      toast.error('Invalid content format');
-      return;
-    }
-
-    const hasData =
-      (content.content && content.content.trim()) ||
-      (content.images && content.images.length > 0) ||
-      (content.files && content.files.length > 0) ||
-      (content.links && content.links.length > 0) ||
-      (content.codeSnippets && content.codeSnippets.length > 0);
-
-    if (!hasData) {
-      console.warn('⚠️ [ConceptForm] Content saved but is empty');
-    }
-
-    console.log('✅ [ConceptForm] Content validated and saved:', {
-      hasText: !!(content.content && content.content.trim()),
-      imagesCount: content.images?.length || 0,
-      filesCount: content.files?.length || 0,
-      linksCount: content.links?.length || 0,
-      codeSnippetsCount: content.codeSnippets?.length || 0,
-    });
-
-    setNoteContent(content);
-    setShowEditor(false);
-    toast.success('Content saved successfully!');
-  }, []);
-
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
         e.preventDefault();
-        if (!showEditor && !loading) {
-          handleSubmit(e);
-        }
+        if (!loading) handleSubmit(e);
       }
-
-      if (e.key === 'Escape' && !showEditor && !loading) {
-        handleClose();
-      }
+      if (e.key === 'Escape' && !loading) handleClose();
     };
-
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [handleClose, showEditor, loading, handleSubmit]);
+  }, [handleClose, loading, handleSubmit]);
 
   return (
     <motion.div
@@ -314,7 +153,7 @@ const ConceptForm = ({ concept, onSubmit, onClose, level, isLoading = false }) =
         </div>
 
         <div className="flex-1 overflow-y-auto">
-          <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4 sm:space-y-5">
+          <form id={formId} onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4 sm:space-y-5">
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1.5">
                 Concept title <span className="text-red-500">*</span>
@@ -381,124 +220,32 @@ const ConceptForm = ({ concept, onSubmit, onClose, level, isLoading = false }) =
                   <span className="text-xs text-slate-400 font-normal">(Optional)</span>
                 </h3>
 
-                {noteContent ? (
-                  <div className="flex items-center gap-3 w-full sm:w-auto">
-                    <span className="text-xs text-emerald-700 font-medium inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 border border-emerald-200/80 rounded-md">
-                      <FiCheckCircle size={13} className="text-emerald-600" />
-                      Saved
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setShowEditor(true)}
-                      disabled={loading}
-                      className="text-xs sm:text-sm text-slate-800 hover:text-slate-950 font-medium underline underline-offset-2 disabled:opacity-50 transition-colors cursor-pointer"
-                    >
-                      Edit Content
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setShowEditor(true)}
-                    disabled={loading}
-                    className="w-full sm:w-auto h-9 px-4 bg-slate-900 text-white rounded-lg hover:bg-slate-800 transition-colors text-xs sm:text-sm font-medium shadow-2xs disabled:opacity-50 cursor-pointer"
-                  >
-                    Add Content
-                  </button>
-                )}
               </div>
-
-              <AnimatePresence>
-                {showEditor && (
-                  <motion.div
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: 'auto' }}
-                    exit={{ opacity: 0, height: 0 }}
-                    transition={{ duration: 0.22 }}
-                    className="mt-3"
-                  >
-                    <SimpleNoteEditor
-                      initialContent={noteContent?.content || ''}
-                      initialImages={noteContent?.images || []}
-                      initialFiles={noteContent?.files || []}
-                      initialLinks={noteContent?.links || []}
-                      initialCodeSnippets={noteContent?.codeSnippets || []}
-                      onSave={handleSaveNote}
-                      onCancel={() => setShowEditor(false)}
-                    />
-                  </motion.div>
-                )}
-              </AnimatePresence>
-
-              {noteContent && !showEditor && (
-                <div className="bg-slate-50/80 rounded-xl p-3.5 border border-slate-200/80">
-                  {extractPlainTextFromNote(noteContent.content) && (
-                    <div className="bg-white rounded-lg p-3 border border-slate-200/80 max-h-48 overflow-y-auto mb-2.5">
-                      {renderPreviewBlocks(noteContent.content)}
-                    </div>
-                  )}
-                  <div className="flex flex-wrap gap-2 text-xs text-slate-600 font-medium">
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-white border border-slate-200/80 rounded-md tabular-nums">
-                      <FiImage size={12} className="text-blue-600" />
-                      {noteContent.images?.length || 0} images
-                    </span>
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-white border border-slate-200/80 rounded-md tabular-nums">
-                      <FiFile size={12} className="text-emerald-600" />
-                      {noteContent.files?.length || 0} files
-                    </span>
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-white border border-slate-200/80 rounded-md tabular-nums">
-                      <FiLink size={12} className="text-violet-600" />
-                      {noteContent.links?.length || 0} links
-                    </span>
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-white border border-slate-200/80 rounded-md tabular-nums">
-                      <FiCode size={12} className="text-indigo-600" />
-                      {noteContent.codeSnippets?.length || 0} code
-                    </span>
-                  </div>
-                  {!extractPlainTextFromNote(noteContent.content) &&
-                    (!noteContent.images || noteContent.images.length === 0) &&
-                    (!noteContent.files || noteContent.files.length === 0) &&
-                    (!noteContent.links || noteContent.links.length === 0) &&
-                    (!noteContent.codeSnippets || noteContent.codeSnippets.length === 0) && (
-                      <div className="mt-2.5 p-2.5 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-800 font-medium flex items-center gap-1.5">
-                        <FiAlertCircle size={14} className="flex-shrink-0" />
-                        <span>Content is empty. Add notes or attachments above.</span>
-                      </div>
-                    )}
-                </div>
-              )}
+              <SimpleNoteEditor
+                ref={editorRef}
+                initialNote={initialContent}
+                initialContent={initialContent?.content || ''}
+                initialImages={initialContent?.images}
+                initialFiles={initialContent?.files}
+                initialLinks={initialContent?.links}
+                initialCodeSnippets={initialContent?.codeSnippets}
+                initialMetadata={initialContent?.metadata}
+                onDirtyChange={setEditorDirty}
+                onUploadCountChange={setUploadCount}
+                disabled={loading}
+                formId={formId}
+                submitLabel={concept ? 'Update Concept' : 'Create Concept'}
+                canSubmit={!loading && uploadCount === 0 && !!formData.title.trim()}
+              />
             </div>
 
-            {!showEditor && (
-              <div className="flex flex-col-reverse sm:flex-row justify-end gap-2.5 pt-4 border-t border-slate-200/80">
-                <button
-                  type="button"
-                  onClick={handleClose}
-                  disabled={loading}
-                  className="h-9 sm:h-10 px-4 bg-white border border-slate-200 text-slate-700 rounded-lg hover:bg-slate-50 transition-colors font-medium disabled:opacity-50 text-xs sm:text-sm cursor-pointer"
-                >
-                  Cancel
-                </button>
-
-                <button
-                  type="submit"
-                  disabled={loading || !formData.title.trim()}
-                  className="flex-1 sm:flex-initial h-9 sm:h-10 px-5 bg-slate-900 text-white rounded-lg hover:bg-slate-800 transition-colors font-medium shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 text-xs sm:text-sm cursor-pointer"
-                >
-                  {loading ? (
-                    <>
-                      <FiLoader className="animate-spin" size={15} />
-                      <span>{concept ? 'Updating...' : 'Creating...'}</span>
-                    </>
-                  ) : (
-                    <>
-                      <FiSave size={15} />
-                      <span>{concept ? 'Update Concept' : 'Create Concept'}</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            )}
+            <div className="flex flex-col-reverse sm:flex-row justify-end gap-2.5 pt-4 border-t border-slate-200/80">
+              <button type="button" onClick={handleClose} disabled={loading} className="h-9 sm:h-10 px-4 bg-white border border-slate-200 text-slate-700 rounded-lg hover:bg-slate-50 transition-colors font-medium disabled:opacity-50 text-xs sm:text-sm cursor-pointer">Cancel</button>
+              <button type="submit" disabled={loading || uploadCount > 0 || !formData.title.trim()} className="flex-1 sm:flex-initial h-9 sm:h-10 px-5 bg-slate-900 text-white rounded-lg hover:bg-slate-800 transition-colors font-medium shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 text-xs sm:text-sm cursor-pointer">
+                {loading ? <><FiLoader className="animate-spin" size={15} /><span>{concept ? 'Updating...' : 'Creating...'}</span></> : <><FiSave size={15} /><span>{concept ? 'Update Concept' : 'Create Concept'}</span></>}
+              </button>
+            </div>
+            {uploadCount > 0 && <p role="status" className="text-xs text-slate-500">Please wait for attachments to finish uploading before saving.</p>}
 
             <div className="text-xs text-slate-500 border-t border-slate-200/80 bg-slate-50/70 -mx-4 sm:-mx-6 -mb-4 sm:-mb-6 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 font-medium text-slate-600">

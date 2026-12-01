@@ -309,7 +309,7 @@ import { FiLink, FiTrash2, FiExternalLink, FiYoutube, FiFileText } from 'react-i
 import toast from 'react-hot-toast';
 import { motion, AnimatePresence } from 'framer-motion';
 
-const LinkManager = ({ links = [], onLinksChange }) => {
+const LinkManager = ({ links = [], onLinksChange, onDraftChange }) => {
   const [localLinks, setLocalLinks] = useState(links);
   const [showAddForm, setShowAddForm] = useState(false);
   const [newLink, setNewLink] = useState({
@@ -318,6 +318,8 @@ const LinkManager = ({ links = [], onLinksChange }) => {
     description: '',
     category: 'reference',
   });
+
+  useEffect(() => { onDraftChange?.(!!(newLink.url.trim() || newLink.title.trim() || newLink.description.trim())); }, [newLink, onDraftChange]);
 
   useEffect(() => {
     setLocalLinks(links);
