@@ -1,8 +1,10 @@
+import { sortWorkspaceItems } from './workspaceFeatures.js';
+
 const byOrder = (a, b) => (a.order || 0) - (b.order || 0) || (a.title || '').localeCompare(b.title || '');
 
 // Older concepts may have no topicId. Follow their parent chain to the topic,
 // without looping forever if old data contains a cycle.
-export function buildWorkspaceTree({ subjects = [], topics = [], concepts = [] }) {
+export function buildWorkspaceTree({ subjects = [], topics = [], concepts = [] }, sort = 'default') {
   const topicsById = new Map(topics.map((topic) => [topic.id, topic]));
   const conceptsById = new Map(concepts.map((concept) => [concept.id, concept]));
   const grouped = new Map();
@@ -21,11 +23,11 @@ export function buildWorkspaceTree({ subjects = [], topics = [], concepts = [] }
       grouped.get(topicId).push(concept);
     }
   }
-  return [...subjects].sort(byOrder).map((subject) => ({
+  return sortWorkspaceItems([...subjects].sort(byOrder), sort).map((subject) => ({
     ...subject,
-    topics: topics.filter((topic) => topic.subjectId === subject.id).sort(byOrder).map((topic) => {
+    topics: sortWorkspaceItems(topics.filter((topic) => topic.subjectId === subject.id).sort(byOrder), sort).map((topic) => {
       const list = (grouped.get(topic.id) || []).sort(byOrder);
-      return { ...topic, concepts: list };
+      return { ...topic, concepts: sortWorkspaceItems(list, sort) };
     }),
   }));
 }

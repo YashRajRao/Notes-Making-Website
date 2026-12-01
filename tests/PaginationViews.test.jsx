@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import SubjectsView from '../src/components/Notes/SubjectsView';
 import TopicsView from '../src/components/Notes/TopicsView';
+import { WorkspaceContext } from '../src/context/useWorkspace';
 
 const data = vi.hoisted(() => ({ subjects: [], topics: [] }));
 vi.mock('../src/config/firebase', () => ({ db: {}, auth: {}, storage: {}, default: {} }));
@@ -38,6 +39,17 @@ describe('workspace pagination', () => {
     fireEvent.change(screen.getByPlaceholderText('Filter subjects by title or description...'), { target: { value: 'Subject 1' } });
     await waitFor(() => expect(screen.getAllByTestId('subject-card')).toHaveLength(1));
     expect(screen.getByTestId('subject-card').textContent).toBe('Subject 1');
+  });
+
+  it('opens sidebar targets on the correct page with a non-default sort', async () => {
+    data.topics = [
+      { id: 'z', subjectId: 's0', title: 'Zebra' }, { id: 'a', subjectId: 's0', title: 'Apple' },
+      { id: 'b', subjectId: 's0', title: 'Banana' }, { id: 'c', subjectId: 's0', title: 'Coconut' },
+      { id: 'd', subjectId: 's0', title: 'Date' },
+    ];
+    render(<WorkspaceContext.Provider value={{ sort: 'name', setSort: vi.fn(), recordRecent: vi.fn() }}><TopicsView subject={data.subjects[0]} onBack={vi.fn()} navigationTarget={{ topicId: 'z', conceptId: 'nested' }} /></WorkspaceContext.Provider>);
+    await waitFor(() => expect(screen.getByTestId('topic-card').textContent).toBe('Zebra: nested'));
+    expect(screen.getByRole('button', { name: 'Page 3' }).getAttribute('aria-current')).toBe('page');
   });
 
   it('shows two topics per page and opens a sidebar target on its correct page', async () => {

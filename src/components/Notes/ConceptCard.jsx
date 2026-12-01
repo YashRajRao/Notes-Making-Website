@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
   FiEdit2,
   FiTrash2,
@@ -8,12 +8,15 @@ import {
   FiDownload,
   FiLoader,
   FiGitBranch,
+  FiBookmark,
 } from 'react-icons/fi';
 import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
 import { useConcepts } from '../../hooks/useConcepts';
 import { downloadConceptRoadmapPdf } from '../../utils/fileUtils';
 import ContentPreview from './ContentPreview';
+import { useWorkspace } from '../../context/useWorkspace';
+import { sortWorkspaceItems } from '../../utils/workspaceFeatures';
 
 const ConceptCard = ({
   subject = null,
@@ -29,9 +32,12 @@ const ConceptCard = ({
   allConcepts = [],
   disabled = false,
 }) => {
+  const { data, sort, recordRecent, toggleBookmark, pendingBookmarks } = useWorkspace();
   const [isExpanded, setIsExpanded] = useState(false);
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
-  const { concepts: childConcepts, loading: childLoading } = useConcepts(concept.id, 'concept');
+  const { concepts: rawChildren, loading: childLoading } = useConcepts(concept.id, 'concept');
+  const childConcepts = useMemo(() => sortWorkspaceItems(rawChildren, sort), [rawChildren, sort]);
+  const bookmark = data.concepts?.find((item) => item.id === concept.id)?.isBookmarked ?? concept.isBookmarked ?? false;
 
   const isMainConcept = level === 2 && concept.parentType !== 'concept';
 
@@ -111,7 +117,7 @@ const ConceptCard = ({
             className={`flex items-start gap-2.5 flex-1 min-w-0 ${
               childConcepts.length > 0 ? 'cursor-pointer' : ''
             }`}
-            onClick={() => !disabled && childConcepts.length > 0 && setIsExpanded(!isExpanded)}
+            onClick={() => { if (!disabled) { recordRecent(subject, topic, concept); if (childConcepts.length > 0) setIsExpanded(!isExpanded); } }}
           >
             {childConcepts.length > 0 && (
               <button
@@ -168,6 +174,7 @@ const ConceptCard = ({
           </div>
 
           <div className="flex flex-wrap sm:flex-nowrap items-center justify-end gap-1 flex-shrink-0">
+            <button type="button" onClick={(event) => { event.stopPropagation(); toggleBookmark(concept); }} disabled={disabled || !!pendingBookmarks[concept.id]} aria-pressed={bookmark} aria-label={`${bookmark ? 'Remove bookmark from' : 'Bookmark'} ${concept.title}`} title={bookmark ? 'Remove bookmark' : 'Bookmark concept'} className="w-8 h-8 flex items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 disabled:opacity-50"><FiBookmark size={15} fill={bookmark ? 'currentColor' : 'none'} /></button>
             {hasContent && onView && (
               <button
                 type="button"

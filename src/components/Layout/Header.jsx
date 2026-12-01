@@ -48,11 +48,13 @@
 
 // export default Header; 
 import { useAuth } from '../../context/AuthContext';
-import { FiLogOut, FiUser, FiMenu, FiX, FiLayers } from 'react-icons/fi';
+import { FiLogOut, FiUser, FiMenu, FiX, FiLayers, FiSearch, FiMoon, FiSun } from 'react-icons/fi';
 import { motion } from 'framer-motion';
 import { useState } from 'react';
+import { useWorkspace } from '../../context/useWorkspace';
 
-const Header = ({ onOpenWorkspace }) => {
+const Header = ({ onOpenWorkspace, onOpenSearch }) => {
+  const { theme, setTheme } = useWorkspace();
   const { currentUser, logout } = useAuth();
   const [showMobileMenu, setShowMobileMenu] = useState(false);
 
@@ -85,7 +87,10 @@ const Header = ({ onOpenWorkspace }) => {
             </div>
           </div>
 
-          <div className="hidden sm:flex items-center gap-2.5">
+          <div className="flex items-center gap-1 sm:gap-2.5">
+            <button type="button" onClick={onOpenSearch} aria-label="Search workspace" title="Search workspace" className="w-9 h-9 flex items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100"><FiSearch size={18} /></button>
+            <button type="button" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} aria-pressed={theme === 'dark'} title={theme === 'dark' ? 'Light mode' : 'Dark mode'} className="w-9 h-9 flex items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100">{theme === 'dark' ? <FiSun size={18} /> : <FiMoon size={18} />}</button>
+            <div className="hidden sm:flex items-center gap-2.5">
             <div className="flex items-center gap-2 bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200/80">
               <div className="w-5 h-5 rounded-md bg-slate-900 flex items-center justify-center">
                 <FiUser className="text-white" size={12} />
@@ -102,6 +107,7 @@ const Header = ({ onOpenWorkspace }) => {
               <FiLogOut size={13} />
               <span>Sign out</span>
             </button>
+            </div>
           </div>
 
           <button

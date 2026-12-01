@@ -138,6 +138,7 @@ const mapConceptDoc = (conceptDoc) => {
     level: data.level || 2,
     order: data.order || 0,
     userId: data.userId || null,
+    isBookmarked: data.isBookmarked === true,
     createdAt: data.createdAt || null,
     updatedAt: data.updatedAt || null,
   };

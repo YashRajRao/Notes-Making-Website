@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, createElement } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { FiBarChart2, FiBook, FiChevronDown, FiChevronRight, FiHome, FiLayers, FiLogOut, FiSearch, FiUser, FiX } from 'react-icons/fi';
+import { FiBarChart2, FiBook, FiChevronDown, FiChevronRight, FiHome, FiLayers, FiLogOut, FiSearch, FiUser, FiX, FiBookmark, FiClock } from 'react-icons/fi';
 import { useAuth } from '../../context/AuthContext';
+import { useWorkspace } from '../../context/useWorkspace';
+import SortSelect from '../Common/SortSelect';
 import { buildWorkspaceTree, buildConceptForest } from '../../utils/workspaceTree';
 
 const matches = (title, search) => (title || '').toLowerCase().includes(search);
@@ -72,12 +74,13 @@ function SubjectRow({ subject, search, onNavigate, selection }) {
   </div>;
 }
 
-export default function WorkspaceSidebar({ open, onClose, data, loading, error, onNavigate, onHome, onAnalytics, selection, analyticsActive }) {
+export default function WorkspaceSidebar({ open, onClose, data, loading, error, onNavigate, onHome, onViewChange, selection, activeView }) {
   const { currentUser, logout } = useAuth();
+  const { sort } = useWorkspace();
   const [search, setSearch] = useState('');
   const closeRef = useRef(null);
   const prefersReducedMotion = useReducedMotion();
-  const tree = useMemo(() => buildWorkspaceTree(data), [data]);
+  const tree = useMemo(() => buildWorkspaceTree(data, sort), [data, sort]);
   const queryText = search.trim().toLowerCase();
   const hasMatches = tree.some((subject) => matches(subject.title, queryText) || subject.topics.some((topic) => matches(topic.title, queryText) || topic.concepts.some((concept) => matches(concept.title, queryText))));
 
@@ -115,8 +118,14 @@ export default function WorkspaceSidebar({ open, onClose, data, loading, error, 
         <div className="min-h-0 flex-1 overflow-y-auto p-3">
           <nav aria-label="Workspace navigation" className="space-y-1">
             <button type="button" onClick={() => { onHome(); onClose(); }} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-slate-700 hover:bg-slate-100"><FiHome size={16} /> All subjects</button>
-            <button type="button" onClick={() => { onAnalytics(); onClose(); }} aria-current={analyticsActive ? 'page' : undefined} className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium hover:bg-slate-100 ${analyticsActive ? 'bg-slate-100 text-slate-900' : 'text-slate-700'}`}><FiBarChart2 size={16} /> Analytics</button>
+            {[
+              { view: 'search', label: 'Global search', Icon: FiSearch },
+              { view: 'recent', label: 'Recently opened', Icon: FiClock },
+              { view: 'bookmarks', label: 'Bookmarks', Icon: FiBookmark },
+              { view: 'analytics', label: 'Analytics', Icon: FiBarChart2 },
+            ].map(({ view, label, Icon }) => <button key={view} type="button" onClick={() => { onViewChange(view); onClose(); }} aria-current={activeView === view ? 'page' : undefined} className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium hover:bg-slate-100 ${activeView === view ? 'bg-slate-100 text-slate-900' : 'text-slate-700'}`}>{createElement(Icon, { size: 16 })} {label}</button>)}
             <div className="px-3 pt-5 pb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Subjects</div>
+            <div className="px-2 pb-3"><SortSelect /></div>
             <div className="relative mb-3"><FiSearch className="absolute left-3 top-3 text-slate-400" size={14} /><input value={search} onChange={(event) => setSearch(event.target.value)} aria-label="Search subjects, topics and concepts" placeholder="Search your workspace..." className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-xs outline-none focus:border-slate-600 focus:bg-white" /></div>
             {loading && <p className="px-3 py-2 text-xs text-slate-500" role="status">Loading workspace...</p>}
             {error && <p className="px-3 py-2 text-xs text-red-700" role="alert">Could not load all workspace data. Check your connection and try again.</p>}

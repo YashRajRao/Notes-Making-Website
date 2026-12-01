@@ -808,6 +808,9 @@ import TopicSearch from './TopicSearch';
 import ConceptForm from './ConceptForm';
 import ConceptViewer from './ConceptViewer';
 import Pagination from '../../hooks/Pagination';
+import SortSelect from '../Common/SortSelect';
+import { useWorkspace } from '../../context/useWorkspace';
+import { sortWorkspaceItems } from '../../utils/workspaceFeatures';
 import { useTopics } from '../../hooks/useTopics';
 import { useNestedNotes } from '../../hooks/useNestedNotes';
 import { useAuth } from '../../context/AuthContext';
@@ -878,6 +881,7 @@ const logError = (operation, error, context = {}) => {
 // ============================================
 const TopicsView = ({ subject, onBack, navigationTarget }) => {
   const { currentUser } = useAuth();
+  const { sort, recordRecent } = useWorkspace();
 
   // ============================================
   // HOOKS
@@ -928,15 +932,16 @@ const TopicsView = ({ subject, onBack, navigationTarget }) => {
   // ============================================
   // FILTERED TOPICS (SEARCH FUNCTIONALITY)
   // ============================================
+  const sortedTopics = useMemo(() => sortWorkspaceItems(topics, sort), [topics, sort]);
   const filteredTopics = useMemo(() => {
-    if (!searchTerm.trim()) return topics;
+    if (!searchTerm.trim()) return sortedTopics;
 
     const search = searchTerm.toLowerCase();
-    return topics.filter(topic => 
+    return sortedTopics.filter(topic =>
       topic.title.toLowerCase().includes(search) ||
       (topic.description && topic.description.toLowerCase().includes(search))
     );
-  }, [topics, searchTerm]);
+  }, [sortedTopics, searchTerm]);
 
   // PAGINATION LOGIC
   const paginatedTopics = useMemo(() => {
@@ -954,7 +959,7 @@ const TopicsView = ({ subject, onBack, navigationTarget }) => {
   // Resolve sidebar jumps against the full, unfiltered topic list (including later pages).
   useEffect(() => {
     if (!navigationTarget?.topicId || topicsLoading || handledNavigation.current === navigationTarget) return;
-    const index = topics.findIndex((topic) => topic.id === navigationTarget.topicId);
+    const index = sortedTopics.findIndex((topic) => topic.id === navigationTarget.topicId);
     if (index < 0) {
       handledNavigation.current = navigationTarget;
       toast.error('This topic is no longer available.');
@@ -965,7 +970,12 @@ const TopicsView = ({ subject, onBack, navigationTarget }) => {
     setCurrentPage(Math.floor(index / ITEMS_PER_PAGE) + 1);
     setShowConceptViewer(false);
     setViewingConcept(null);
-  }, [navigationTarget, topics, topicsLoading]);
+  }, [navigationTarget, sortedTopics, topicsLoading]);
+
+  const previousSort = useRef(sort);
+  useEffect(() => {
+    if (previousSort.current !== sort) { previousSort.current = sort; setCurrentPage(1); }
+  }, [sort]);
 
   const completedTopicsCount = useMemo(() => {
     if (topics.length > 0) {
@@ -1463,6 +1473,7 @@ const TopicsView = ({ subject, onBack, navigationTarget }) => {
         </div>
       </div>
 
+      {topics.length > 0 && <div className="flex justify-end"><SortSelect /></div>}
       {topics.length > 0 && (
         <TopicSearch
           searchTerm={searchTerm}
@@ -1529,7 +1540,7 @@ const TopicsView = ({ subject, onBack, navigationTarget }) => {
                     onAddNestedConcept={handleAddNestedConcept}
                     onDeleteConcept={handleDeleteConcept}
                     onEditConcept={handleEditItem}
-                    onViewConcept={handleViewConcept}
+                    onViewConcept={(concept) => { recordRecent(currentSubject, topic, concept); handleViewConcept(concept); }}
                     disabled={isLoading}
                   />
                 </motion.div>

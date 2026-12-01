@@ -2,6 +2,8 @@ import { useMemo, useState, useEffect } from 'react';
 import { FiX, FiChevronLeft, FiLayers, FiSearch, FiBookOpen, FiNavigation } from 'react-icons/fi';
 import { motion, AnimatePresence } from 'framer-motion';
 import ConceptTreeNode from './ConceptTreeNode';
+import { useWorkspace } from '../../context/useWorkspace';
+import { sortWorkspaceItems } from '../../utils/workspaceFeatures';
 
 const ConceptTreeSidebar = ({
   concepts,
@@ -12,6 +14,7 @@ const ConceptTreeSidebar = ({
   onToggle,
   isMobile,
 }) => {
+  const { sort } = useWorkspace();
   const [treeSearch, setTreeSearch] = useState('');
 
   useEffect(() => {
@@ -57,14 +60,14 @@ const ConceptTreeSidebar = ({
     if (!topicId) return [];
 
     const buildTree = (parentId, parentType, level) => {
-      const children = concepts
+      const children = sortWorkspaceItems(concepts
         .filter((c) => {
           if (parentType === 'topic') {
             return c.parentType === 'topic' && c.parentId === parentId;
           }
           return c.parentType === 'concept' && c.parentId === parentId;
         })
-        .sort((a, b) => (a.createdAt?.seconds || 0) - (b.createdAt?.seconds || 0));
+        .sort((a, b) => (a.createdAt?.seconds || 0) - (b.createdAt?.seconds || 0)), sort);
 
       return children.map((concept) => {
         const nestedChildren = buildTree(concept.id, 'concept', level + 1);
@@ -84,7 +87,7 @@ const ConceptTreeSidebar = ({
     };
 
     return buildTree(topicId, 'topic', 1);
-  }, [concepts, activeConceptId, onConceptSelect]);
+  }, [concepts, activeConceptId, onConceptSelect, sort]);
 
   const totalConcepts = concepts.length;
   const visibleConcepts = searchResults ? searchResults.length : totalConcepts;

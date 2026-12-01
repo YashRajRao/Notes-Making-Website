@@ -150,7 +150,9 @@ import ErrorBoundary from './components/Common/ErrorBoundary';
 import Header from './components/Layout/Header';
 import WorkspaceSidebar from './components/Layout/WorkspaceSidebar';
 import WorkspaceAnalytics from './components/Notes/WorkspaceAnalytics';
-import { useWorkspaceNavigation } from './hooks/useWorkspaceNavigation';
+import { WorkspaceProvider } from './context/WorkspaceContext';
+import { useWorkspace } from './context/useWorkspace';
+import WorkspaceHub from './components/Notes/WorkspaceHub';
 import Breadcrumb from './components/Layout/Breadcrumb';
 import SubjectsView from './components/Notes/SubjectsView';
 import TopicsView from './components/Notes/TopicsView';
@@ -165,9 +167,9 @@ function AppContent() {
   const [selectedSubject, setSelectedSubject] = useState(null);
   const [breadcrumbPath, setBreadcrumbPath] = useState([]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [showAnalytics, setShowAnalytics] = useState(false);
+  const [workspaceView, setWorkspaceView] = useState('home');
   const [navigationTarget, setNavigationTarget] = useState(null);
-  const { data: workspaceData, loading: workspaceLoading, error: workspaceError } = useWorkspaceNavigation(currentUser?.uid);
+  const { data: workspaceData, loading: workspaceLoading, error: workspaceError, recordRecent } = useWorkspace();
   const closeSidebar = useCallback(() => setSidebarOpen(false), []);
 
   useEffect(() => {
@@ -175,14 +177,14 @@ function AppContent() {
     setBreadcrumbPath([]);
     setShowLogin(true);
     setSidebarOpen(false);
-    setShowAnalytics(false);
+    setWorkspaceView('home');
     setNavigationTarget(null);
   }, [currentUser?.uid]);
 
   const handleSelectSubject = (subject) => {
     try {
       setSelectedSubject(subject);
-      setShowAnalytics(false);
+      setWorkspaceView('home');
       setNavigationTarget(null);
       setBreadcrumbPath([
         {
@@ -199,10 +201,11 @@ function AppContent() {
   };
 
   const handleWorkspaceNavigate = (subject, topic, concept) => {
-    setShowAnalytics(false);
+    setWorkspaceView('home');
     setSelectedSubject(subject);
     setBreadcrumbPath([{ id: subject.id, name: subject.title, icon: subject.icon, type: 'subject' }]);
     setNavigationTarget({ subjectId: subject.id, topicId: topic?.id, conceptId: concept?.id });
+    if (topic) recordRecent(subject, topic, concept);
   };
 
   const handleNavigate = (item) => {
@@ -211,7 +214,7 @@ function AppContent() {
         // Navigate to home
         setSelectedSubject(null);
         setBreadcrumbPath([]);
-        setShowAnalytics(false);
+        setWorkspaceView('home');
         setNavigationTarget(null);
         console.log('[App] Navigated to home');
       } else if (item.type === 'subject') {
@@ -220,7 +223,7 @@ function AppContent() {
           prev?.id === item.id ? prev : { id: item.id, title: item.name, icon: item.icon }
         );
         setBreadcrumbPath([item]);
-        setShowAnalytics(false);
+        setWorkspaceView('home');
         setNavigationTarget(null);
         console.log('[App] Navigated to subject:', item.id);
       }
@@ -233,7 +236,7 @@ function AppContent() {
     try {
       setSelectedSubject(null);
       setBreadcrumbPath([]);
-      setShowAnalytics(false);
+      setWorkspaceView('home');
       setNavigationTarget(null);
       console.log('[App] Navigated back to subjects');
     } catch (error) {
@@ -260,19 +263,21 @@ function AppContent() {
   return (
     <ErrorBoundary>
       <div className="min-h-screen bg-[#FAFAFA] text-slate-900">
-        <Header onOpenWorkspace={() => setSidebarOpen(true)} />
+        <Header onOpenWorkspace={() => setSidebarOpen(true)} onOpenSearch={() => setWorkspaceView('search')} />
         <WorkspaceSidebar open={sidebarOpen} onClose={closeSidebar} data={workspaceData} loading={workspaceLoading} error={workspaceError}
-          onNavigate={handleWorkspaceNavigate} onHome={handleBack} onAnalytics={() => setShowAnalytics(true)}
-          selection={showAnalytics ? null : navigationTarget} analyticsActive={showAnalytics} />
+          onNavigate={handleWorkspaceNavigate} onHome={handleBack} onViewChange={setWorkspaceView}
+          selection={workspaceView !== 'home' ? null : navigationTarget} activeView={workspaceView} />
 
         <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7">
-          {!showAnalytics && breadcrumbPath.length > 0 && (
+          {workspaceView === 'home' && breadcrumbPath.length > 0 && (
             <Breadcrumb path={breadcrumbPath} onNavigate={handleNavigate} />
           )}
 
           <ErrorBoundary>
-            {showAnalytics ? (
+            {workspaceView === 'analytics' ? (
               <WorkspaceAnalytics data={workspaceData} loading={workspaceLoading} error={workspaceError} onBack={handleBack} />
+            ) : workspaceView !== 'home' ? (
+              <WorkspaceHub key={workspaceView} view={workspaceView} onNavigate={handleWorkspaceNavigate} onBack={handleBack} />
             ) : !selectedSubject ? (
               <SubjectsView onSelectSubject={handleSelectSubject} />
             ) : (
@@ -289,7 +294,7 @@ function App() {
   return (
     <ErrorBoundary>
       <AuthProvider>
-        <AppContent />
+        <WorkspaceProvider><AppContent /></WorkspaceProvider>
         <Toaster
           position="top-right"
           toastOptions={{

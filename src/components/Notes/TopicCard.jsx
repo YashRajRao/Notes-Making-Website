@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import {
   FiEdit2,
   FiTrash2,
@@ -15,6 +15,8 @@ import { useConcepts } from '../../hooks/useConcepts';
 import { useConceptNavigation } from '../../hooks/useConceptNavigation';
 import ConceptCard from './ConceptCard';
 import ConceptTreeSidebar from './ConceptTreeSidebar';
+import { useWorkspace } from '../../context/useWorkspace';
+import { sortWorkspaceItems } from '../../utils/workspaceFeatures';
 
 const PremiumInlineStatusDropdown = ({ value, onChange, disabled = false, onClick }) => {
   const [isOpen, setIsOpen] = useState(false);
@@ -177,6 +179,7 @@ const TopicCard = ({
   onViewConcept,
   disabled = false,
 }) => {
+  const { sort, recordRecent } = useWorkspace();
   const [isExpanded, setIsExpanded] = useState(false);
   const cardRef = useRef(null);
   const pendingConcept = useRef(null);
@@ -185,7 +188,8 @@ const TopicCard = ({
   const [activeConceptId, setActiveConceptId] = useState(null);
   const [isMobile, setIsMobile] = useState(false);
 
-  const { concepts, loading: conceptsLoading } = useConcepts(topic.id, 'topic', true);
+  const { concepts: rawConcepts, loading: conceptsLoading } = useConcepts(topic.id, 'topic', true);
+  const concepts = useMemo(() => sortWorkspaceItems(rawConcepts, sort), [rawConcepts, sort]);
   const { registerConcept, scrollToConcept } = useConceptNavigation(activeConceptId);
 
   useEffect(() => {
@@ -232,6 +236,8 @@ const TopicCard = ({
 
   const handleConceptSelect = (conceptId) => {
     setActiveConceptId(conceptId);
+    const concept = concepts.find((item) => item.id === conceptId);
+    if (concept) recordRecent(subject, topic, concept);
     scrollToConcept(conceptId);
 
     if (isMobile) {
@@ -257,7 +263,7 @@ const TopicCard = ({
         <div className="flex items-start justify-between gap-2.5 sm:gap-3">
           <div
             className="flex items-start gap-2.5 flex-1 cursor-pointer min-w-0"
-            onClick={() => !disabled && setIsExpanded(!isExpanded)}
+            onClick={() => { if (!disabled) { if (!isExpanded) recordRecent(subject, topic); setIsExpanded(!isExpanded); } }}
           >
             <button
               type="button"

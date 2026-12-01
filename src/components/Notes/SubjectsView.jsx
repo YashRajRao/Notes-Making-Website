@@ -600,6 +600,9 @@ import { FiPlus, FiGrid, FiList, FiAlertCircle, FiSearch, FiX, FiFilter, FiChevr
 import SubjectCard from './SubjectCard';
 import SubjectForm from './SubjectForm';
 import Pagination from '../../hooks/Pagination';
+import SortSelect from '../Common/SortSelect';
+import { useWorkspace } from '../../context/useWorkspace';
+import { sortWorkspaceItems } from '../../utils/workspaceFeatures';
 import { useNestedNotes } from '../../hooks/useNestedNotes';
 import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
@@ -744,6 +747,7 @@ const PremiumFilterDropdown = ({ value, onChange, disabled = false }) => {
 
 // ==================== MAIN COMPONENT ====================
 const SubjectsView = ({ onSelectSubject }) => {
+  const { sort } = useWorkspace();
   const {
     subjects,
     loading,
@@ -812,14 +816,14 @@ const SubjectsView = ({ onSelectSubject }) => {
         searchTerm: searchTerm.trim() 
       });
 
-      return filtered;
+      return sortWorkspaceItems(filtered, sort);
 
     } catch (error) {
       logError('FilterSubjects', error, { filter, searchTerm });
       toast.error('Error filtering subjects');
       return [];
     }
-  }, [subjects, searchTerm, filter]);
+  }, [subjects, searchTerm, filter, sort]);
 
   // Paginated subjects
   const paginatedSubjects = useMemo(() => {
@@ -837,7 +841,7 @@ const SubjectsView = ({ onSelectSubject }) => {
   // Reset to page 1 when filter/search changes
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchTerm, filter]);
+  }, [searchTerm, filter, sort]);
 
   // Pagination handler
   const handlePageChange = (page) => {
@@ -1137,7 +1141,8 @@ const SubjectsView = ({ onSelectSubject }) => {
           )}
         </div>
 
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <SortSelect />
           <PremiumFilterDropdown
             value={filter}
             onChange={setFilter}
