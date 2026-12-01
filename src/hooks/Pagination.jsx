@@ -68,7 +68,7 @@ const Pagination = ({
         <span className="font-semibold text-slate-900 tabular-nums">{totalItems}</span> {itemLabel}
       </div>
 
-      <div className="flex items-center gap-1 order-1 sm:order-2">
+      <nav aria-label={`Pagination for ${itemLabel}`} className="flex max-w-full flex-wrap items-center justify-center gap-1 order-1 sm:order-2">
         <button
           onClick={() => handlePageClick(1)}
           disabled={currentPage === 1 || disabled}
@@ -90,7 +90,7 @@ const Pagination = ({
           <span className="hidden md:inline">Prev</span>
         </button>
 
-        <div className="flex items-center gap-1">
+        <div className="flex max-w-full flex-wrap items-center justify-center gap-1">
           {pageNumbers.map((page, index) =>
             page === '...' ? (
               <span key={`ellipsis-${index}`} className="px-2 text-slate-400 text-xs select-none">
@@ -135,7 +135,7 @@ const Pagination = ({
         >
           <FiChevronsRight size={15} />
         </button>
-      </div>
+      </nav>
     </div>
   );
 };

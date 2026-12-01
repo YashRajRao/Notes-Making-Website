@@ -1,9 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { FiArrowLeft, FiBookmark, FiClock, FiSearch, FiX } from 'react-icons/fi';
 import { useWorkspace } from '../../context/useWorkspace';
 import { buildWorkspaceTree } from '../../utils/workspaceTree';
 import { indexWorkspace, matchesWorkspaceEntry, sortWorkspaceItems } from '../../utils/workspaceFeatures';
 import SortSelect from '../Common/SortSelect';
+import Pagination from '../../hooks/Pagination';
+import { useListPagination } from '../../hooks/useListPagination';
 
 const labels = { search: 'Search workspace', recent: 'Recently opened', bookmarks: 'Bookmarked concepts' };
 
@@ -27,6 +29,8 @@ export default function WorkspaceHub({ view, onNavigate, onBack }) {
     }
     return result;
   }, [view, recent, index, type, query, sort, tag]);
+  const { currentPage, totalPages, totalItems, itemsPerPage, pageItems, setPage } = useListPagination(entries);
+  useEffect(() => { setPage(1); }, [view, query, type, tag, sort, setPage]);
   const noText = view === 'bookmarks' ? 'No bookmarks yet. Use the bookmark icon on any concept to save it here.' : view === 'recent' ? 'Open a topic or concept to find it here. Recent items stay on this device.' : 'No matches found. Try a different search or filter.';
 
   return <section className="space-y-4">
@@ -38,12 +42,13 @@ export default function WorkspaceHub({ view, onNavigate, onBack }) {
     {loading && <p role="status" className="text-sm text-slate-500">Loading workspace...</p>}
     {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">Some workspace data could not be loaded. Check your connection or permissions.</p>}
     {!loading && !error && !entries.length && <div className="rounded-xl border border-slate-200 bg-white px-5 py-12 text-center text-sm text-slate-500">{noText}</div>}
-    <div className="space-y-2">{entries.map((entry) => <div key={`${entry.type}:${entry.item.id}`} className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-2xs">
+    <div className="space-y-2">{pageItems.map((entry) => <div key={`${entry.type}:${entry.item.id}`} className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-2xs">
       <button type="button" onClick={() => onNavigate(entry.subject, entry.topic, entry.type === 'concept' ? entry.item : undefined)} className="flex min-w-0 flex-1 items-start gap-3 rounded-lg p-2 text-left hover:bg-slate-50">
         <span className="mt-0.5 rounded-lg bg-slate-100 p-2 text-slate-600">{entry.type === 'concept' ? <FiBookmark size={15} /> : entry.type === 'topic' ? <FiClock size={15} /> : <FiSearch size={15} />}</span>
         <span className="min-w-0 flex-1"><span className="block break-words text-sm font-semibold text-slate-900">{entry.item.title || 'Untitled'}</span><span className="mt-0.5 block break-words text-xs text-slate-500">{[...entry.path, entry.type].filter(Boolean).join(' / ')}</span>{entry.item.description && <span className="mt-1 block line-clamp-2 break-words text-xs text-slate-500">{entry.item.description}</span>}</span>
       </button>
       {entry.type === 'concept' && <button type="button" onClick={() => toggleBookmark(entry.item)} disabled={!!pendingBookmarks[entry.item.id]} aria-label={`${entry.item.isBookmarked ? 'Remove bookmark from' : 'Bookmark'} ${entry.item.title}`} aria-pressed={!!entry.item.isBookmarked} className="rounded-lg p-2.5 text-slate-600 hover:bg-slate-100 disabled:opacity-50"><FiBookmark size={17} fill={entry.item.isBookmarked ? 'currentColor' : 'none'} /></button>}
     </div>)}</div>
+    <Pagination currentPage={currentPage} totalPages={totalPages} totalItems={totalItems} itemsPerPage={itemsPerPage} itemLabel="results" onPageChange={setPage} />
   </section>;
 }

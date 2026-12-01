@@ -24,6 +24,8 @@ If you are developing a production application, we recommend using TypeScript wi
 
 Run `npm test` for the workspace and editor tests and `npm run build` for a production build. Test Firestore permissions, authentication and mobile layouts against the actual Firebase project before deployment.
 
+Workspace search, bookmarks, recent history, planned topics, offline-note lists and concept flashcard management show at most 10 entries per page. Search and filters apply to the full list before paging; page selection adjusts when items are removed. Existing subject/topic page sizes remain unchanged. Recent history still stores up to 20 entries on the device.
+
 ## Study and selected offline notes
 
 - Each concept's **Study tools** has a revision status, up to 12 tags, and up to 30 manually written question/answer flashcards. Search can filter concepts by tag. The sidebar's Flashcards page reviews cards across the workspace and links back to their concepts.
