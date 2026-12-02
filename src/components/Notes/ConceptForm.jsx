@@ -240,8 +240,8 @@ const ConceptForm = ({ concept, onSubmit, onClose, level, isLoading = false }) =
             </div>
 
             <div className="flex flex-col-reverse sm:flex-row justify-end gap-2.5 pt-4 border-t border-slate-200/80">
-              <button type="button" onClick={handleClose} disabled={loading} className="h-9 sm:h-10 px-4 bg-white border border-slate-200 text-slate-700 rounded-lg hover:bg-slate-50 transition-colors font-medium disabled:opacity-50 text-xs sm:text-sm cursor-pointer">Cancel</button>
-              <button type="submit" disabled={loading || uploadCount > 0 || !formData.title.trim()} className="flex-1 sm:flex-initial h-9 sm:h-10 px-5 bg-slate-900 text-white rounded-lg hover:bg-slate-800 transition-colors font-medium shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 text-xs sm:text-sm cursor-pointer">
+              <button type="button" onClick={handleClose} disabled={loading} className="w-full sm:w-auto min-h-11 px-4 bg-white border border-slate-200 text-slate-700 rounded-lg hover:bg-slate-50 transition-colors font-medium disabled:opacity-50 text-xs sm:text-sm cursor-pointer">Cancel</button>
+              <button type="submit" disabled={loading || uploadCount > 0 || !formData.title.trim()} className="w-full sm:w-auto min-h-11 px-5 bg-slate-900 text-white rounded-lg hover:bg-slate-800 transition-colors font-medium shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 text-xs sm:text-sm cursor-pointer">
                 {loading ? <><FiLoader className="animate-spin" size={15} /><span>{concept ? 'Updating...' : 'Creating...'}</span></> : <><FiSave size={15} /><span>{concept ? 'Update Concept' : 'Create Concept'}</span></>}
               </button>
             </div>

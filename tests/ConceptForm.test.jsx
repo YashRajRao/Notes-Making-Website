@@ -25,6 +25,14 @@ describe('single-save concept editor', () => {
     expect(onSubmit.mock.calls[0][0]).toMatchObject({ title: 'New concept', content: null });
   });
 
+  it('uses a full-width, touch-sized create action on small screens', () => {
+    render(<ConceptForm onSubmit={vi.fn()} onClose={vi.fn()} />);
+    const button = screen.getByRole('button', { name: 'Create Concept' });
+    expect(button.className).toContain('w-full');
+    expect(button.className).toContain('min-h-11');
+    expect(button.className).not.toContain('flex-1');
+  });
+
   it('saves visual notes and added attachments in one action, even after switching tabs', async () => {
     const onSubmit = vi.fn();
     const { container } = render(<ConceptForm onSubmit={onSubmit} onClose={vi.fn()} />);

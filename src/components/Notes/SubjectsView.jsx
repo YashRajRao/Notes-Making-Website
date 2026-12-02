@@ -1249,14 +1249,14 @@ const SubjectsView = ({ onSelectSubject }) => {
             }
           >
             <AnimatePresence mode="popLayout">
-              {paginatedSubjects.map((subject, index) => (
+              {paginatedSubjects.map((subject) => (
                 <motion.div
                   key={subject.id}
                   layout
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.9 }}
-                  transition={{ duration: 0.3, delay: index * 0.05 }}
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.22, ease: 'easeInOut' }}
                 >
                   <SubjectCard
                     subject={subject}

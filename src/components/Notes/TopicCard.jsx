@@ -353,7 +353,7 @@ const TopicCard = ({
               !disabled && onAddConcept(topic.id);
             }}
             type="button"
-            className="inline-flex items-center gap-1 text-xs text-slate-700 hover:text-slate-900 font-medium px-2.5 py-1 rounded-md hover:bg-slate-100 transition-colors disabled:opacity-50 cursor-pointer"
+            className="inline-flex min-h-11 items-center justify-center gap-1.5 text-sm text-slate-700 hover:text-slate-900 font-medium px-3 rounded-lg hover:bg-slate-100 transition-colors disabled:opacity-50 cursor-pointer"
             disabled={disabled}
           >
             <FiPlus size={13} />

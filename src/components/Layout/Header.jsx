@@ -49,7 +49,7 @@
 // export default Header; 
 import { useAuth } from '../../context/AuthContext';
 import { FiLogOut, FiUser, FiMenu, FiX, FiLayers, FiSearch, FiMoon, FiSun } from 'react-icons/fi';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import { useState } from 'react';
 import { useWorkspace } from '../../context/useWorkspace';
 
@@ -119,32 +119,35 @@ const Header = ({ onOpenWorkspace, onOpenSearch }) => {
           </button>
         </div>
 
-        {showMobileMenu && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-            className="sm:hidden border-t border-slate-200/80 py-3 space-y-2.5"
-          >
-            <div className="flex items-center gap-2.5 bg-slate-50 px-3 py-2 rounded-lg border border-slate-200/80">
-              <div className="w-7 h-7 rounded-md bg-slate-900 flex items-center justify-center">
-                <FiUser className="text-white" size={14} />
-              </div>
-              <div className="min-w-0">
-                <p className="text-[11px] text-slate-500">Signed in as</p>
-                <p className="text-slate-900 font-medium text-xs truncate">{userName}</p>
-              </div>
-            </div>
-
-            <button
-              onClick={handleLogout}
-              className="w-full flex items-center justify-center gap-1.5 px-3 py-2 bg-slate-900 text-white rounded-lg hover:bg-slate-800 transition-colors text-xs font-medium"
+        <AnimatePresence initial={false}>
+          {showMobileMenu && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.22, ease: 'easeInOut' }}
+              className="sm:hidden overflow-hidden border-t border-slate-200/80 py-3 space-y-2.5"
             >
-              <FiLogOut size={14} />
-              <span>Sign out</span>
-            </button>
-          </motion.div>
-        )}
+              <div className="flex items-center gap-2.5 bg-slate-50 px-3 py-2 rounded-lg border border-slate-200/80">
+                <div className="w-7 h-7 rounded-md bg-slate-900 flex items-center justify-center">
+                  <FiUser className="text-white" size={14} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[11px] text-slate-500">Signed in as</p>
+                  <p className="text-slate-900 font-medium text-xs truncate">{userName}</p>
+                </div>
+              </div>
+
+              <button
+                onClick={handleLogout}
+                className="w-full flex items-center justify-center gap-1.5 px-3 py-2 bg-slate-900 text-white rounded-lg hover:bg-slate-800 transition-colors text-xs font-medium"
+              >
+                <FiLogOut size={14} />
+                <span>Sign out</span>
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     </header>
   );
