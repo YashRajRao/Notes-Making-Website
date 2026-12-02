@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
-import { doc, updateDoc, getDocFromServer } from 'firebase/firestore';
+import { collection, doc, documentId, getDocFromServer, getDocsFromServer, query, updateDoc, where } from 'firebase/firestore';
 import toast from 'react-hot-toast';
 import { db } from '../config/firebase';
 import { useAuth } from './AuthContext';
@@ -15,6 +15,14 @@ import { timestampMillis } from '../utils/workspaceFeatures';
 const storageGet = (key, fallback) => { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } };
 const storageSet = (key, value) => { try { localStorage.setItem(key, value); } catch { /* Storage can be disabled by the browser. */ } };
 const recentKey = (uid) => `advanced-notes:recent:${uid}`;
+// Rules that read resource.data.userId reject a direct get of a missing document.
+// The owner-constrained server query is authorized even when it returns no rows.
+const ownedDocumentExists = async (kind, id, uid) => {
+  const snapshot = await getDocsFromServer(query(
+    collection(db, kind), where('userId', '==', uid), where(documentId(), '==', id),
+  ));
+  return !snapshot.empty;
+};
 const readRecent = (uid) => {
   try { const value = JSON.parse(storageGet(recentKey(uid), '[]')); return Array.isArray(value) ? value.filter((item) => item && typeof item.subjectId === 'string' && typeof item.topicId === 'string').slice(0, 20) : []; } catch { return []; }
 };
@@ -61,9 +69,9 @@ export function WorkspaceProvider({ children }) {
         for (const note of stale) {
           if (!active) return;
           // Recheck against the server before destroying a local copy.
-          const snapshot = await getDocFromServer(doc(db, 'concepts', note.conceptId));
-          if (!active) return;
-          if (!snapshot.exists() || snapshot.data().userId !== userId) await deleteOfflineNote(userId, note.conceptId);
+          const exists = await ownedDocumentExists('concepts', note.conceptId, userId);
+          if (!active || currentUserRef.current !== userId) return;
+          if (!exists) await deleteOfflineNote(userId, note.conceptId);
         }
         const notes = await listOfflineNotes(userId);
         if (active && currentUserRef.current === userId) setOfflineState({ userId, notes, error: '' });
@@ -94,8 +102,7 @@ export function WorkspaceProvider({ children }) {
         for (const item of candidates) {
           const kind = item.conceptId ? 'concepts' : 'topics';
           const id = item.conceptId || item.topicId;
-          const snapshot = await getDocFromServer(doc(db, kind, id));
-          if (!snapshot.exists() || snapshot.data().userId !== userId) missing.add(`${kind}:${id}`);
+          if (!await ownedDocumentExists(kind, id, userId)) missing.add(`${kind}:${id}`);
         }
         if (!active || !missing.size || currentUserRef.current !== userId) return;
         setRecentState((previous) => {

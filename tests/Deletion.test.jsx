@@ -76,7 +76,7 @@ it('deletes nested concepts and handles a cycle without looping', async () => {
   expect(mock.commit).toHaveBeenCalledTimes(1);
 });
 
-it('preserves all records when an uploaded attachment cannot be securely removed', async () => {
+it('deletes note records with attachments without claiming remote cleanup', async () => {
   mock.get.mockImplementation(async ({ collection, id }) => collection === 'subjects'
     ? document(id, { userId: 'user' })
     : document(id, { userId: 'user', content: JSON.stringify({ images: [{ publicId: 'old-upload', url: 'https://res.cloudinary.com/example/image/upload/old-upload' }] }) }));
@@ -86,6 +86,41 @@ it('preserves all records when an uploaded attachment cannot be securely removed
     return snapshot([]);
   });
   const { result } = renderHook(() => useNestedNotes());
-  await expect(act(() => result.current.deleteSubject('s'))).rejects.toThrow('secure backend cleanup');
+  await act(() => result.current.deleteSubject('s'));
+  expect(mock.commit).toHaveBeenCalledTimes(1);
+  expect(mock.deletes.map((d) => d.id).sort()).toEqual(['c', 's', 't']);
+});
+
+it('deletes a topic and nested concepts even when they have remote attachments', async () => {
+  const records = [
+    document('root', { userId: 'user', topicId: 't', parentId: 't', parentType: 'topic' }),
+    document('child', { userId: 'user', parentId: 'root', parentType: 'concept' }),
+  ];
+  mock.get.mockImplementation(async ({ collection, id }) => collection === 'topics'
+    ? document(id, { userId: 'user' })
+    : document(id, { userId: 'user', content: 'https://res.cloudinary.com/example/image/upload/child.jpg' }));
+  mock.getMany.mockImplementation(async ({ conditions }) => snapshot(records.filter((item) => conditions.every(({ field, value }) => item.data()[field] === value))));
+  const { result } = renderHook(() => useNestedNotes());
+  await act(() => result.current.deleteTopic('t'));
+  expect(mock.commit).toHaveBeenCalledTimes(1);
+  expect(mock.deletes.map((d) => `${d.collection}:${d.id}`).sort()).toEqual(['concepts:child', 'concepts:root', 'topics:t']);
+});
+
+it('deletes a concept with uploaded content and its descendants', async () => {
+  mock.get.mockImplementation(async ({ id }) => document(id, { userId: 'user', content: '{"files":[{"publicId":"notes-app/test"}]}' }));
+  mock.getMany.mockImplementation(async ({ conditions }) => snapshot(conditions.some((c) => c.field === 'parentId' && c.value === 'root') ? [document('child')] : []));
+  const { result } = renderHook(() => useNestedNotes());
+  await act(() => result.current.deleteConcept('root'));
+  expect(mock.commit).toHaveBeenCalledTimes(1);
+  expect(mock.deletes.map((d) => d.id).sort()).toEqual(['child', 'root']);
+});
+
+it('does not partially commit when a deletion exceeds the batch limit', async () => {
+  mock.get.mockResolvedValue(document('s', { userId: 'user' }));
+  mock.getMany.mockImplementation(async ({ collection }) => collection === 'topics'
+    ? snapshot(Array.from({ length: 500 }, (_, i) => document(`t${i}`)))
+    : snapshot([]));
+  const { result } = renderHook(() => useNestedNotes());
+  await expect(act(() => result.current.deleteSubject('s'))).rejects.toThrow('Too many items');
   expect(mock.commit).not.toHaveBeenCalled();
 });

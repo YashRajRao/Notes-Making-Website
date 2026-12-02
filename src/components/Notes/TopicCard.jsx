@@ -1,3 +1,4 @@
+import { deletionConfirmationWarning } from '../../utils/backendDeletion';
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import {
   FiEdit2,
@@ -321,7 +322,7 @@ const TopicCard = ({
               <button
                 onClick={(e) => {
                   e.stopPropagation();
-                  if (!disabled && window.confirm('Delete this topic and all concepts? This cannot be undone. Verified uploaded files require configured secure cleanup; unverified files block deletion. External links cannot be deleted by this app.')) {
+                  if (!disabled && window.confirm(`Delete this topic and all concepts? This cannot be undone. ${deletionConfirmationWarning}`)) {
                     onDelete(topic.id);
                   }
                 }}

@@ -1,3 +1,4 @@
+import { deletionConfirmationWarning } from '../../utils/backendDeletion';
 import { useState, useEffect, useMemo } from 'react';
 import {
   FiEdit2,
@@ -239,7 +240,7 @@ const ConceptCard = ({
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                if (!disabled && window.confirm('Delete this concept and all nested concepts? This cannot be undone. Verified uploaded files require configured secure cleanup; unverified files block deletion. External links cannot be deleted by this app.')) {
+                if (!disabled && window.confirm(`Delete this concept and all nested concepts? This cannot be undone. ${deletionConfirmationWarning}`)) {
                   onDelete(concept.id);
                 }
               }}

@@ -1,5 +1,5 @@
 // Client-provided public IDs are not proof of ownership. Never destroy remote
-// assets from the browser or discard their only reference while cleanup is unavailable.
+// assets from the browser; removing them from a draft must warn about cloud copies.
 const remoteStorage = /(?:res\.cloudinary\.com|(?:firebasestorage\.googleapis\.com|storage\.googleapis\.com)\/)/i;
 
 export function hasUnmanagedAttachment(content) {

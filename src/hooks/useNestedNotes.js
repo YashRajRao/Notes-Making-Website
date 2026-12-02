@@ -19,7 +19,6 @@ import {
 import { db } from '../config/firebase';
 import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
-import { hasUnmanagedAttachment } from '../utils/deletionSafety';
 import { backendDeletionEnabled, deleteWithBackend } from '../utils/backendDeletion';
 
 // ============================================
@@ -434,18 +433,15 @@ export const useNestedNotes = () => {
     return descendants;
   }, [currentUser]);
 
-  const assertAttachmentsCanBeDeleted = useCallback(async (conceptIds) => {
-    // Verify on the server, not a stale UI snapshot. Keep the note and its
-    // references intact if secure remote-asset deletion cannot be guaranteed.
+  const verifyConceptOwnership = useCallback(async (conceptIds) => {
+    // Verify on the server, not a stale UI snapshot. The client-only flow
+    // deletes notes only; remote files are explicitly excluded and warned about.
     for (let i = 0; i < conceptIds.length; i += 25) {
       const snapshots = await Promise.all(conceptIds.slice(i, i + 25).map((id) =>
         getDocFromServer(doc(db, 'concepts', id))));
       for (const snapshot of snapshots) {
         if (!snapshot.exists() || snapshot.data().userId !== currentUser.uid) {
           throw new Error('A concept changed or is unavailable. Nothing was deleted; retry.');
-        }
-        if (hasUnmanagedAttachment(snapshot.data().content)) {
-          throw new Error('Nothing deleted: this item has uploaded files that require secure backend cleanup first.');
         }
       }
     }
@@ -515,7 +511,7 @@ export const useNestedNotes = () => {
       if (conceptIdsToDelete.size + topicsSnapshot.size + 1 > 500) {
         throw new Error('Too many items to delete safely in one operation. Delete smaller topics first.');
       }
-      await assertAttachmentsCanBeDeleted([...conceptIdsToDelete]);
+      await verifyConceptOwnership([...conceptIdsToDelete]);
       conceptIdsToDelete.forEach((conceptId) => {
         batch.delete(doc(db, 'concepts', conceptId));
       });
@@ -541,7 +537,7 @@ export const useNestedNotes = () => {
       toast.error(error.message || 'Failed to delete subject');
       throw error;
     }
-  }, [currentUser, getAllNestedConcepts, assertAttachmentsCanBeDeleted]);
+  }, [currentUser, getAllNestedConcepts, verifyConceptOwnership]);
 
   // ============================================
   // TOGGLE FAVORITE
@@ -876,7 +872,7 @@ export const useNestedNotes = () => {
       if (conceptIdsToDelete.size + 1 > 500) {
         throw new Error('Too many items to delete safely in one operation. Delete smaller concept branches first.');
       }
-      await assertAttachmentsCanBeDeleted([...conceptIdsToDelete]);
+      await verifyConceptOwnership([...conceptIdsToDelete]);
       const batch = writeBatch(db);
 
       conceptIdsToDelete.forEach((conceptId) => {
@@ -905,7 +901,7 @@ export const useNestedNotes = () => {
       toast.error(error.message || 'Failed to delete topic');
       throw error;
     }
-  }, [currentUser, getAllNestedConcepts, updateSubjectStatistics, assertAttachmentsCanBeDeleted]);
+  }, [currentUser, getAllNestedConcepts, updateSubjectStatistics, verifyConceptOwnership]);
 
   // ============================================
   // FETCH TOPICS (Real-time)
@@ -1221,7 +1217,7 @@ export const useNestedNotes = () => {
       if (nestedConceptIds.length + 1 > 500) {
         throw new Error('Too many items to delete safely in one operation. Delete smaller concept branches first.');
       }
-      await assertAttachmentsCanBeDeleted([conceptId, ...nestedConceptIds]);
+      await verifyConceptOwnership([conceptId, ...nestedConceptIds]);
       const batch = writeBatch(db);
 
       // Delete nested concepts
@@ -1259,7 +1255,7 @@ export const useNestedNotes = () => {
       toast.error(error.message || 'Failed to delete concept');
       throw error;
     }
-  }, [currentUser, getAllNestedConcepts, updateSubjectStatistics, assertAttachmentsCanBeDeleted]);
+  }, [currentUser, getAllNestedConcepts, updateSubjectStatistics, verifyConceptOwnership]);
 
   // ============================================
   // FETCH CONCEPTS (Real-time)
