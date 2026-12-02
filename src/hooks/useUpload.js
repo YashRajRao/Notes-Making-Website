@@ -95,6 +95,7 @@ import { useState } from 'react';
 import axios from 'axios';
 import toast from 'react-hot-toast';
 import { CLOUDINARY_UPLOAD_URL, cloudinaryConfig, MAX_FILE_SIZE } from '../config/cloudinary';
+import { managedCloudinaryEnabled, uploadManagedCloudinary } from '../utils/backendDeletion';
 
 // Production logging
 const logOperation = (operation, status, details = {}) => {
@@ -156,6 +157,7 @@ export const useUpload = () => {
 
   const uploadToCloudinary = async (file, resourceType = 'auto') => {
     const operationId = `upload-${Date.now()}`;
+    let managedUploadStarted = false;
     
     try {
       logOperation('UploadToCloudinary', 'started', { 
@@ -175,64 +177,43 @@ export const useUpload = () => {
         throw new Error('Invalid resource type');
       }
 
-      // Check Cloudinary config
-      if (!cloudinaryConfig.cloudName || !cloudinaryConfig.uploadPreset) {
-        throw new Error('Cloudinary configuration is missing');
-      }
-
-      const formData = new FormData();
-      formData.append('file', file);
-      formData.append('upload_preset', cloudinaryConfig.uploadPreset);
-      formData.append('cloud_name', cloudinaryConfig.cloudName);
-      formData.append('folder', 'notes-app');
-
-      // Add timestamp for unique identification
-      const timestamp = Math.round(new Date().getTime() / 1000);
-      formData.append('timestamp', timestamp);
-
       setUploading(true);
       setProgress(0);
       setError(null);
-
-      const uploadUrl = CLOUDINARY_UPLOAD_URL.replace('/auto/', `/${resourceType}/`);
-
-      const response = await axios.post(uploadUrl, formData, {
-        headers: { 
-          'Content-Type': 'multipart/form-data',
-          'X-Requested-With': 'XMLHttpRequest'
-        },
-        timeout: 120000, // 2 minutes timeout
-        onUploadProgress: (progressEvent) => {
-          if (progressEvent.total) {
-            const percentCompleted = Math.round(
-              (progressEvent.loaded * 100) / progressEvent.total
-            );
-            setProgress(percentCompleted);
-            
-            if (percentCompleted % 25 === 0) {
-              logOperation('UploadProgress', 'progress', { 
-                operationId,
-                progress: percentCompleted 
-              });
-            }
-          }
-        },
-      });
-
-      // Validate response
-      if (!response.data || !response.data.secure_url) {
-        throw new Error('Invalid upload response from server');
+      let uploadResult;
+      if (managedCloudinaryEnabled) {
+        if (!['image', 'raw'].includes(resourceType)) throw new Error('Managed uploads require an image or file type.');
+        const base64 = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result).split(',').slice(1).join(','));
+          reader.onerror = () => reject(new Error('Could not read the file.'));
+          reader.readAsDataURL(file);
+        });
+        managedUploadStarted = true;
+        const verified = await uploadManagedCloudinary({ resourceType, filename: file.name, mimeType: file.type || 'application/octet-stream', base64 });
+        if (!verified?.managedAssetId || !verified.publicId || verified.resourceType !== resourceType || typeof verified.url !== 'string' || !verified.url.startsWith('https://res.cloudinary.com/')) throw new Error('The uploaded file could not be verified.');
+        uploadResult = { ...verified, originalFilename: sanitizeFilename(file.name) };
+      } else {
+        if (!cloudinaryConfig.cloudName || !cloudinaryConfig.uploadPreset) throw new Error('Cloudinary configuration is missing');
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('upload_preset', cloudinaryConfig.uploadPreset);
+        formData.append('cloud_name', cloudinaryConfig.cloudName);
+        formData.append('folder', 'notes-app');
+        formData.append('timestamp', Math.round(Date.now() / 1000));
+        const uploadUrl = CLOUDINARY_UPLOAD_URL.replace('/auto/', `/${resourceType}/`);
+        const response = await axios.post(uploadUrl, formData, {
+          headers: { 'Content-Type': 'multipart/form-data', 'X-Requested-With': 'XMLHttpRequest' },
+          timeout: 120000,
+          onUploadProgress: (event) => { if (event.total) setProgress(Math.round(event.loaded * 100 / event.total)); },
+        });
+        if (!response.data || !response.data.secure_url) throw new Error('Invalid upload response from server');
+        uploadResult = {
+          url: response.data.secure_url, publicId: response.data.public_id, format: response.data.format,
+          resourceType: response.data.resource_type, bytes: response.data.bytes,
+          originalFilename: sanitizeFilename(response.data.original_filename || file.name), createdAt: response.data.created_at,
+        };
       }
-
-      const uploadResult = {
-        url: response.data.secure_url,
-        publicId: response.data.public_id,
-        format: response.data.format,
-        resourceType: response.data.resource_type,
-        bytes: response.data.bytes,
-        originalFilename: sanitizeFilename(response.data.original_filename || file.name),
-        createdAt: response.data.created_at,
-      };
 
       logOperation('UploadToCloudinary', 'success', { 
         operationId,
@@ -281,6 +262,9 @@ export const useUpload = () => {
         errorMessage = error.message || errorMessage;
       }
 
+      if (managedUploadStarted) {
+        errorMessage = 'Upload or verification failed. The file may exist in cloud storage; contact support before retrying.';
+      }
       setError(errorMessage);
       toast.error(errorMessage);
       return null;

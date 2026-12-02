@@ -14,8 +14,18 @@ export function buildWorkspaceTree({ subjects = [], topics = [], concepts = [] }
     let topicId = null;
     while (current && !seen.has(current.id)) {
       seen.add(current.id);
+      // A cached topicId alone must not resurrect a child whose parent was deleted.
+      // Legacy root records without parent metadata may still use topicId.
+      if (current.parentType === 'concept') {
+        current = conceptsById.get(current.parentId);
+        continue;
+      }
+      if (current.parentType === 'topic') {
+        if (topicsById.has(current.parentId)) topicId = current.parentId;
+        else if (!current.parentId && topicsById.has(current.topicId)) topicId = current.topicId;
+        break;
+      }
       if (topicsById.has(current.topicId)) { topicId = current.topicId; break; }
-      if (current.parentType === 'topic' && topicsById.has(current.parentId)) { topicId = current.parentId; break; }
       current = conceptsById.get(current.parentId);
     }
     if (topicId) {

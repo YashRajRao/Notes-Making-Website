@@ -881,7 +881,7 @@ const logError = (operation, error, context = {}) => {
 // ============================================
 const TopicsView = ({ subject, onBack, navigationTarget }) => {
   const { currentUser } = useAuth();
-  const { sort, recordRecent } = useWorkspace();
+  const { sort, recordRecent, data: workspaceData, synced: workspaceSynced } = useWorkspace();
 
   // ============================================
   // HOOKS
@@ -923,6 +923,14 @@ const TopicsView = ({ subject, onBack, navigationTarget }) => {
   const [savingConcept, setSavingConcept] = useState(false);
   const [deletingItem, setDeletingItem] = useState(false);
   const [updatingStatus, setUpdatingStatus] = useState(false);
+
+  useEffect(() => {
+    if (viewingConcept && workspaceSynced?.concepts &&
+        !workspaceData?.concepts?.some((item) => item.id === viewingConcept.id)) {
+      setViewingConcept(null);
+      setShowConceptViewer(false);
+    }
+  }, [viewingConcept, workspaceData?.concepts, workspaceSynced?.concepts]);
 
   const currentSubject = useMemo(() => {
     if (!subject?.id) return subject;

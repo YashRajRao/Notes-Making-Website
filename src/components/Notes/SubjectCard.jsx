@@ -1,3 +1,4 @@
+import { deletionConfirmationWarning } from '../../utils/backendDeletion';
 import { useState, useRef, useEffect } from 'react';
 import {
   FiEdit2,
@@ -339,7 +340,7 @@ const SubjectCard = ({
                         e.stopPropagation();
                         if (
                           window.confirm(
-                            `Delete "${subject.title}" and all its contents?\n\nThis action cannot be undone.`
+                            `Delete "${subject.title}" and all its contents?\n\nThis action cannot be undone. ${deletionConfirmationWarning}`
                           )
                         ) {
                           onDelete(subject.id);
@@ -407,7 +408,7 @@ const SubjectCard = ({
                       e.stopPropagation();
                       if (
                         window.confirm(
-                          `Delete "${subject.title}" and all its contents?\n\nThis action cannot be undone.`
+                          `Delete "${subject.title}" and all its contents?\n\nThis action cannot be undone. ${deletionConfirmationWarning}`
                         )
                       ) {
                         onDelete(subject.id);

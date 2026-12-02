@@ -10,7 +10,9 @@
 // import Login from './components/Auth/Login';
 // import Signup from './components/Auth/Signup';
 // import Loading from './components/Common/Loading';
-// import './App.css';
+// import WorkspaceIntegrity from './components/Notes/WorkspaceIntegrity';
+import DeletionStatus from './components/Common/DeletionStatus';
+import './App.css';
 
 // function AppContent() {
 //   const { currentUser } = useAuth();
@@ -144,6 +146,7 @@
 
 // export default App; 
 import { useState, useEffect, useCallback } from 'react';
+import { AnimatePresence, motion, MotionConfig, useReducedMotion } from 'framer-motion';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import ErrorBoundary from './components/Common/ErrorBoundary';
@@ -164,13 +167,14 @@ import './App.css';
 
 function AppContent() {
   const { currentUser } = useAuth();
+  const prefersReducedMotion = useReducedMotion();
   const [showLogin, setShowLogin] = useState(true);
   const [selectedSubject, setSelectedSubject] = useState(null);
   const [breadcrumbPath, setBreadcrumbPath] = useState([]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [workspaceView, setWorkspaceView] = useState('home');
   const [navigationTarget, setNavigationTarget] = useState(null);
-  const { data: workspaceData, loading: workspaceLoading, error: workspaceError, recordRecent, online } = useWorkspace();
+  const { data: workspaceData, loading: workspaceLoading, error: workspaceError, synced: workspaceSynced, recordRecent, online } = useWorkspace();
   const closeSidebar = useCallback(() => setSidebarOpen(false), []);
 
   useEffect(() => {
@@ -181,6 +185,16 @@ function AppContent() {
     setWorkspaceView('home');
     setNavigationTarget(null);
   }, [currentUser?.uid]);
+
+  useEffect(() => {
+    if (selectedSubject && workspaceSynced?.subjects && workspaceData.subjects && !workspaceError && !workspaceLoading &&
+        !workspaceData.subjects.some((subject) => subject.id === selectedSubject.id)) {
+      setSelectedSubject(null);
+      setBreadcrumbPath([]);
+      setNavigationTarget(null);
+      setWorkspaceView('home');
+    }
+  }, [selectedSubject, workspaceData.subjects, workspaceError, workspaceLoading, workspaceSynced?.subjects]);
 
   const handleSelectSubject = (subject) => {
     try {
@@ -269,6 +283,7 @@ function AppContent() {
           onNavigate={handleWorkspaceNavigate} onHome={handleBack} onViewChange={setWorkspaceView}
           selection={workspaceView !== 'home' ? null : navigationTarget} activeView={workspaceView} />
 
+        <DeletionStatus />
         {!online && <div role="status" className="bg-amber-50 px-4 py-2 text-center text-xs text-amber-800">Offline: saved text copies are available under Offline notes. Study updates require a connection.</div>}
         <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7">
           {workspaceView === 'home' && breadcrumbPath.length > 0 && (
@@ -276,17 +291,27 @@ function AppContent() {
           )}
 
           <ErrorBoundary>
-            {workspaceView === 'analytics' ? (
-              <WorkspaceAnalytics data={workspaceData} loading={workspaceLoading} error={workspaceError} onBack={handleBack} />
-            ) : ['planner', 'flashcards', 'offline'].includes(workspaceView) ? (
-              <StudyWorkspace key={workspaceView} view={workspaceView} onNavigate={handleWorkspaceNavigate} onBack={handleBack} />
-            ) : workspaceView !== 'home' ? (
-              <WorkspaceHub key={workspaceView} view={workspaceView} onNavigate={handleWorkspaceNavigate} onBack={handleBack} />
-            ) : !selectedSubject ? (
-              <SubjectsView onSelectSubject={handleSelectSubject} />
-            ) : (
-              <TopicsView key={selectedSubject.id} subject={selectedSubject} onBack={handleBack} navigationTarget={navigationTarget} />
-            )}
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={workspaceView === 'home' ? (selectedSubject ? `subject:${selectedSubject.id}` : 'subjects') : workspaceView}
+                initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+                transition={{ duration: prefersReducedMotion ? 0 : 0.16, ease: 'easeInOut' }}
+              >
+                {workspaceView === 'integrity' ? (
+                  <WorkspaceIntegrity onBack={handleBack} />
+                ) : workspaceView === 'analytics' ? (
+                  <WorkspaceAnalytics data={workspaceData} loading={workspaceLoading} error={workspaceError} onBack={handleBack} />
+                ) : ['planner', 'flashcards', 'offline'].includes(workspaceView) ? (
+                  <StudyWorkspace key={workspaceView} view={workspaceView} onNavigate={handleWorkspaceNavigate} onBack={handleBack} />
+                ) : workspaceView !== 'home' ? (
+                  <WorkspaceHub key={workspaceView} view={workspaceView} onNavigate={handleWorkspaceNavigate} onBack={handleBack} />
+                ) : !selectedSubject ? (
+                  <SubjectsView onSelectSubject={handleSelectSubject} />
+                ) : (
+                  <TopicsView key={selectedSubject.id} subject={selectedSubject} onBack={handleBack} navigationTarget={navigationTarget} />
+                )}
+              </motion.div>
+            </AnimatePresence>
           </ErrorBoundary>
         </main>
       </div>
@@ -297,57 +322,59 @@ function AppContent() {
 function App() {
   return (
     <ErrorBoundary>
-      <AuthProvider>
-        <WorkspaceProvider><AppContent /></WorkspaceProvider>
-        <Toaster
-          position="top-right"
-          toastOptions={{
-            duration: 3000,
-            style: {
-              background: '#0f172a',
-              color: '#f8fafc',
-              borderRadius: '10px',
-              padding: '12px 14px',
-              fontSize: '13px',
-              fontWeight: '500',
-              border: '1px solid #1e293b',
-              boxShadow: '0 8px 24px rgba(15, 23, 42, 0.16)',
-            },
-            success: {
+      <MotionConfig reducedMotion="user" transition={{ duration: 0.22, ease: 'easeInOut' }}>
+        <AuthProvider>
+          <WorkspaceProvider><AppContent /></WorkspaceProvider>
+          <Toaster
+            position="top-right"
+            toastOptions={{
               duration: 3000,
               style: {
                 background: '#0f172a',
-                border: '1px solid #334155',
+                color: '#f8fafc',
+                borderRadius: '10px',
+                padding: '12px 14px',
+                fontSize: '13px',
+                fontWeight: '500',
+                border: '1px solid #1e293b',
+                boxShadow: '0 8px 24px rgba(15, 23, 42, 0.16)',
               },
-              iconTheme: {
-                primary: '#10b981',
-                secondary: '#fff',
+              success: {
+                duration: 3000,
+                style: {
+                  background: '#0f172a',
+                  border: '1px solid #334155',
+                },
+                iconTheme: {
+                  primary: '#10b981',
+                  secondary: '#fff',
+                },
               },
-            },
-            error: {
-              duration: 4000,
-              style: {
-                background: '#0f172a',
-                border: '1px solid #7f1d1d',
+              error: {
+                duration: 4000,
+                style: {
+                  background: '#0f172a',
+                  border: '1px solid #7f1d1d',
+                },
+                iconTheme: {
+                  primary: '#ef4444',
+                  secondary: '#fff',
+                },
               },
-              iconTheme: {
-                primary: '#ef4444',
-                secondary: '#fff',
+              loading: {
+                style: {
+                  background: '#0f172a',
+                  border: '1px solid #334155',
+                },
+                iconTheme: {
+                  primary: '#94a3b8',
+                  secondary: '#fff',
+                },
               },
-            },
-            loading: {
-              style: {
-                background: '#0f172a',
-                border: '1px solid #334155',
-              },
-              iconTheme: {
-                primary: '#94a3b8',
-                secondary: '#fff',
-              },
-            },
-          }}
-        />
-      </AuthProvider>
+            }}
+          />
+        </AuthProvider>
+      </MotionConfig>
     </ErrorBoundary>
   );
 }

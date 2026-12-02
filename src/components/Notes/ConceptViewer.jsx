@@ -278,10 +278,10 @@ const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
         return (
           <motion.div
             key="notes"
-            initial={{ opacity: 0, x: 20 }}
+            initial={{ opacity: 0, x: 8 }}
             animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -20 }}
-            transition={{ duration: 0.3 }}
+            exit={{ opacity: 0, x: -8 }}
+            transition={{ duration: 0.2, ease: 'easeInOut' }}
             className="w-full"
           >
             <div className="bg-white rounded-xl p-4 sm:p-5 border border-gray-200 shadow-xs">
@@ -321,10 +321,10 @@ const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
         return (
           <motion.div
             key="images"
-            initial={{ opacity: 0, x: 20 }}
+            initial={{ opacity: 0, x: 8 }}
             animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -20 }}
-            transition={{ duration: 0.3 }}
+            exit={{ opacity: 0, x: -8 }}
+            transition={{ duration: 0.2, ease: 'easeInOut' }}
             className="w-full"
           >
             <ImageDisplay images={concept.content.images} />
@@ -335,10 +335,10 @@ const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
         return (
           <motion.div
             key="files"
-            initial={{ opacity: 0, x: 20 }}
+            initial={{ opacity: 0, x: 8 }}
             animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -20 }}
-            transition={{ duration: 0.3 }}
+            exit={{ opacity: 0, x: -8 }}
+            transition={{ duration: 0.2, ease: 'easeInOut' }}
             className="w-full"
           >
             <FilesList files={concept.content.files} />
@@ -349,10 +349,10 @@ const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
         return (
           <motion.div
             key="code"
-            initial={{ opacity: 0, x: 20 }}
+            initial={{ opacity: 0, x: 8 }}
             animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -20 }}
-            transition={{ duration: 0.3 }}
+            exit={{ opacity: 0, x: -8 }}
+            transition={{ duration: 0.2, ease: 'easeInOut' }}
             className="w-full"
           >
             <CodeSnippetsDisplay codeSnippets={concept.content.codeSnippets} />
@@ -363,10 +363,10 @@ const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
         return (
           <motion.div
             key="links"
-            initial={{ opacity: 0, x: 20 }}
+            initial={{ opacity: 0, x: 8 }}
             animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -20 }}
-            transition={{ duration: 0.3 }}
+            exit={{ opacity: 0, x: -8 }}
+            transition={{ duration: 0.2, ease: 'easeInOut' }}
             className="w-full"
           >
             <LinksDisplay links={concept.content.links} />
@@ -396,7 +396,7 @@ const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
       >
         <div className="flex-shrink-0 border-b border-slate-200/80 bg-white">
           <div className="flex flex-col sm:flex-row justify-between items-start gap-3 p-4 sm:p-5">
-            <div className="flex-1 pr-16 sm:pr-0 w-full min-w-0">
+            <div className="flex-1 pr-24 sm:pr-0 w-full min-w-0">
               <h2 className="text-base sm:text-xl font-semibold text-slate-900 tracking-tight mb-1 leading-snug break-words">
                 {concept.title}
               </h2>
@@ -433,7 +433,7 @@ const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
                     onClose();
                     onEdit(concept);
                   }}
-                  className="w-8 h-8 flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+                  className="w-10 h-10 flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
                   title="Edit concept"
                 >
                   <FiEdit2 size={15} />
@@ -441,7 +441,7 @@ const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
               )}
               <button
                 onClick={onClose}
-                className="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+                className="w-10 h-10 flex items-center justify-center text-slate-400 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
                 title="Close"
               >
                 <FiX size={18} />
@@ -531,27 +531,7 @@ const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
           )}
         </div>
 
-        <div className="flex-shrink-0 border-t border-slate-200/80 px-4 sm:px-5 py-3.5 bg-white">
-          <div className="flex flex-col-reverse sm:flex-row justify-end gap-2">
-            <button
-              onClick={onClose}
-              className="w-full sm:w-auto h-9 px-4 bg-white border border-slate-200 text-slate-700 rounded-lg hover:bg-slate-50 transition-colors font-medium text-xs sm:text-sm cursor-pointer"
-            >
-              Close
-            </button>
-            {onEdit && hasContent && (
-              <button
-                onClick={() => {
-                  onClose();
-                  onEdit(concept);
-                }}
-                className="w-full sm:w-auto h-9 px-4 bg-slate-900 text-white rounded-lg hover:bg-slate-800 transition-colors font-medium text-xs sm:text-sm shadow-2xs cursor-pointer"
-              >
-                Edit Content
-              </button>
-            )}
-          </div>
-        </div>
+
       </motion.div>
     </motion.div>
   );

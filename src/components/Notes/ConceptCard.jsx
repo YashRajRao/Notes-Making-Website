@@ -1,3 +1,4 @@
+import { deletionConfirmationWarning } from '../../utils/backendDeletion';
 import { useState, useEffect, useMemo } from 'react';
 import {
   FiEdit2,
@@ -239,7 +240,7 @@ const ConceptCard = ({
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                if (!disabled && window.confirm('Delete this concept and all nested concepts?')) {
+                if (!disabled && window.confirm(`Delete this concept and all nested concepts? This cannot be undone. ${deletionConfirmationWarning}`)) {
                   onDelete(concept.id);
                 }
               }}

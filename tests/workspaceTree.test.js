@@ -39,3 +39,16 @@ test('missing and cyclic parent links do not hang or create a false topic', () =
   ] });
   assert.deepEqual(tree[0].topics[0].concepts, []);
 });
+
+test('deleted concept parents cannot leave searchable children through their cached topicId', () => {
+  const data = {
+    subjects: [{ id: 's', title: 'Subject' }],
+    topics: [{ id: 't', subjectId: 's', title: 'Topic' }],
+    concepts: [
+      { id: 'legacy', title: 'Legacy root', topicId: 't' },
+      { id: 'orphan', title: 'Deleted branch child', topicId: 't', parentType: 'concept', parentId: 'gone' },
+      { id: 'cycle', topicId: 't', parentType: 'concept', parentId: 'cycle' },
+    ],
+  };
+  assert.deepEqual(buildWorkspaceTree(data)[0].topics[0].concepts.map((c) => c.id), ['legacy']);
+});

@@ -709,9 +709,9 @@ const PremiumFilterDropdown = ({ value, onChange, disabled = false }) => {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -6, scale: 0.98 }}
             transition={{ duration: 0.15 }}
-            className="absolute top-full left-0 right-0 mt-1.5 z-50"
+            className="absolute top-full right-0 z-50 mt-1.5 w-full min-w-[168px]"
           >
-            <div className="bg-white border border-slate-200 rounded-lg shadow-lg overflow-hidden py-1">
+            <div role="listbox" aria-label="Subject filters" className="bg-white border border-slate-200 rounded-lg shadow-lg overflow-hidden py-1">
               {filterOptions.map((option) => {
                 const isSelected = option.value === value;
                 const OptionIcon = option.Icon;
@@ -1141,7 +1141,7 @@ const SubjectsView = ({ onSelectSubject }) => {
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap">
           <SortSelect />
           <PremiumFilterDropdown
             value={filter}
@@ -1149,7 +1149,7 @@ const SubjectsView = ({ onSelectSubject }) => {
             disabled={isSubmitting || isDeleting}
           />
 
-          <div className="inline-flex h-10 p-1 border border-slate-200 rounded-lg bg-white shadow-2xs">
+          <div className="inline-flex h-10 w-fit p-1 border border-slate-200 rounded-lg bg-white shadow-2xs">
             <button
               type="button"
               onClick={() => setViewMode('grid')}
@@ -1249,14 +1249,14 @@ const SubjectsView = ({ onSelectSubject }) => {
             }
           >
             <AnimatePresence mode="popLayout">
-              {paginatedSubjects.map((subject, index) => (
+              {paginatedSubjects.map((subject) => (
                 <motion.div
                   key={subject.id}
                   layout
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.9 }}
-                  transition={{ duration: 0.3, delay: index * 0.05 }}
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.22, ease: 'easeInOut' }}
                 >
                   <SubjectCard
                     subject={subject}

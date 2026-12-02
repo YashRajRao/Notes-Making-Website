@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
-import { doc, updateDoc, getDocFromServer } from 'firebase/firestore';
+import { collection, doc, documentId, getDocFromServer, getDocsFromServer, query, updateDoc, where } from 'firebase/firestore';
 import toast from 'react-hot-toast';
 import { db } from '../config/firebase';
 import { useAuth } from './AuthContext';
 import { useWorkspaceNavigation } from '../hooks/useWorkspaceNavigation';
-import { addRecent, SORT_OPTIONS } from '../utils/workspaceFeatures';
+import { addRecent, indexWorkspace, SORT_OPTIONS } from '../utils/workspaceFeatures';
+import { buildWorkspaceTree } from '../utils/workspaceTree';
 import { WorkspaceContext } from './useWorkspace';
 import { updateStudyConcept, updateTopicPlan } from '../utils/studyOperations';
 import { saveOfflineNote, listOfflineNotes, deleteOfflineNote } from '../utils/offlineNotes';
@@ -14,6 +15,14 @@ import { timestampMillis } from '../utils/workspaceFeatures';
 const storageGet = (key, fallback) => { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } };
 const storageSet = (key, value) => { try { localStorage.setItem(key, value); } catch { /* Storage can be disabled by the browser. */ } };
 const recentKey = (uid) => `advanced-notes:recent:${uid}`;
+// Rules that read resource.data.userId reject a direct get of a missing document.
+// The owner-constrained server query is authorized even when it returns no rows.
+const ownedDocumentExists = async (kind, id, uid) => {
+  const snapshot = await getDocsFromServer(query(
+    collection(db, kind), where('userId', '==', uid), where(documentId(), '==', id),
+  ));
+  return !snapshot.empty;
+};
 const readRecent = (uid) => {
   try { const value = JSON.parse(storageGet(recentKey(uid), '[]')); return Array.isArray(value) ? value.filter((item) => item && typeof item.subjectId === 'string' && typeof item.topicId === 'string').slice(0, 20) : []; } catch { return []; }
 };
@@ -47,12 +56,65 @@ export function WorkspaceProvider({ children }) {
     return () => { active = false; };
   }, [userId]);
 
+  // Only prune device copies after an authoritative server snapshot. A cached or
+  // failed query must never be mistaken for a deletion.
+  useEffect(() => {
+    if (!userId || !online || !workspace.synced?.concepts || offlineState.userId !== userId) return undefined;
+    const ids = new Set((workspace.data.concepts || []).map((item) => item.id));
+    const stale = offlineState.notes.filter((note) => !ids.has(note.conceptId));
+    if (!stale.length) return undefined;
+    let active = true;
+    (async () => {
+      try {
+        for (const note of stale) {
+          if (!active) return;
+          // Recheck against the server before destroying a local copy.
+          const exists = await ownedDocumentExists('concepts', note.conceptId, userId);
+          if (!active || currentUserRef.current !== userId) return;
+          if (!exists) await deleteOfflineNote(userId, note.conceptId);
+        }
+        const notes = await listOfflineNotes(userId);
+        if (active && currentUserRef.current === userId) setOfflineState({ userId, notes, error: '' });
+      } catch (error) {
+        if (active) setOfflineState((old) => ({ ...old, error: error.message || 'Could not reconcile offline notes.' }));
+      }
+    })();
+    return () => { active = false; };
+  }, [userId, online, workspace.synced?.concepts, workspace.data.concepts, offlineState.userId, offlineState.notes]);
+
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     document.documentElement.style.colorScheme = theme;
     storageSet('advanced-notes:theme', theme);
   }, [theme]);
   useEffect(() => { setRecentState({ userId, items: userId ? readRecent(userId) : [] }); setPendingBookmarks({}); setPendingStudy({}); studyLocks.current.clear(); }, [userId]);
+  useEffect(() => {
+    if (!userId || !online || workspace.error || recentState.userId !== userId ||
+        !['subjects', 'topics', 'concepts'].every((name) => workspace.synced?.[name])) return undefined;
+    const index = indexWorkspace(buildWorkspaceTree(workspace.data));
+    const reachable = new Set(index.filter((entry) => entry.type !== 'subject').map((entry) => `${entry.type}:${entry.item.id}`));
+    const candidates = recentState.items.filter((item) => !reachable.has(item.conceptId ? `concept:${item.conceptId}` : `topic:${item.topicId}`));
+    if (!candidates.length) return undefined;
+    let active = true;
+    (async () => {
+      try {
+        const missing = new Set();
+        for (const item of candidates) {
+          const kind = item.conceptId ? 'concepts' : 'topics';
+          const id = item.conceptId || item.topicId;
+          if (!await ownedDocumentExists(kind, id, userId)) missing.add(`${kind}:${id}`);
+        }
+        if (!active || !missing.size || currentUserRef.current !== userId) return;
+        setRecentState((previous) => {
+          if (previous.userId !== userId) return previous;
+          const items = previous.items.filter((item) => !missing.has(item.conceptId ? `concepts:${item.conceptId}` : `topics:${item.topicId}`));
+          storageSet(recentKey(userId), JSON.stringify(items));
+          return { userId, items };
+        });
+      } catch (error) { console.error('Could not reconcile recent items', error); }
+    })();
+    return () => { active = false; };
+  }, [userId, online, workspace.data, workspace.error, workspace.synced, recentState]);
   const setSort = useCallback((value) => { if (SORT_OPTIONS.includes(value)) { setSortState(value); storageSet('advanced-notes:sort', value); } }, []);
   const recordRecent = useCallback((subject, topic, concept) => {
     if (!userId || !subject?.id || !topic?.id) return;
