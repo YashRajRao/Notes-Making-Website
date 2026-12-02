@@ -11,12 +11,16 @@ import {
   query,
   where,
   getDocs,
+  getDocsFromServer,
   getDoc,
+  getDocFromServer,
   onSnapshot,
 } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
+import { hasUnmanagedAttachment } from '../utils/deletionSafety';
+import { backendDeletionEnabled, deleteWithBackend } from '../utils/backendDeletion';
 
 // ============================================
 // LOGGING UTILITIES
@@ -405,33 +409,46 @@ export const useNestedNotes = () => {
   // ============================================
   // GET ALL NESTED CONCEPTS (Recursive Helper)
   // ============================================
-  const getAllNestedConcepts = useCallback(async (conceptId) => {
-    const collectNested = async (targetId) => {
-      const ids = [];
-
-      try {
-        const childQuery = query(
-          collection(db, 'concepts'),
-          where('parentId', '==', targetId),
-          where('userId', '==', currentUser.uid)
-        );
-
-        const snapshot = await getDocs(childQuery);
-
-        for (const docSnap of snapshot.docs) {
-          ids.push(docSnap.id);
-          const grandChildren = await collectNested(docSnap.id);
-          ids.push(...grandChildren);
-        }
-      } catch (error) {
-        logError('GetAllNestedConcepts', error, { conceptId: targetId });
+  const getAllNestedConcepts = useCallback(async (conceptId, { serverOnly = false } = {}) => {
+    if (!currentUser || !conceptId) throw new Error('Cannot collect descendants without a signed-in user and concept.');
+    const roots = Array.isArray(conceptId) ? conceptId : [conceptId];
+    const visited = new Set(roots);
+    const pending = [...roots];
+    const descendants = [];
+    while (pending.length) {
+      const targetId = pending.pop();
+      // Fail the deletion if any lookup fails; otherwise descendants could be orphaned.
+      const read = serverOnly ? getDocsFromServer : getDocs;
+      const snapshot = await read(query(
+        collection(db, 'concepts'),
+        where('parentId', '==', targetId),
+        where('userId', '==', currentUser.uid)
+      ));
+      for (const child of snapshot.docs) {
+        if (visited.has(child.id)) continue;
+        visited.add(child.id);
+        descendants.push(child.id);
+        pending.push(child.id);
       }
+    }
+    return descendants;
+  }, [currentUser]);
 
-      return ids;
-    };
-
-    if (!currentUser || !conceptId) return [];
-    return collectNested(conceptId);
+  const assertAttachmentsCanBeDeleted = useCallback(async (conceptIds) => {
+    // Verify on the server, not a stale UI snapshot. Keep the note and its
+    // references intact if secure remote-asset deletion cannot be guaranteed.
+    for (let i = 0; i < conceptIds.length; i += 25) {
+      const snapshots = await Promise.all(conceptIds.slice(i, i + 25).map((id) =>
+        getDocFromServer(doc(db, 'concepts', id))));
+      for (const snapshot of snapshots) {
+        if (!snapshot.exists() || snapshot.data().userId !== currentUser.uid) {
+          throw new Error('A concept changed or is unavailable. Nothing was deleted; retry.');
+        }
+        if (hasUnmanagedAttachment(snapshot.data().content)) {
+          throw new Error('Nothing deleted: this item has uploaded files that require secure backend cleanup first.');
+        }
+      }
+    }
   }, [currentUser]);
 
   const deleteSubject = useCallback(async (subjectId) => {
@@ -443,6 +460,14 @@ export const useNestedNotes = () => {
       if (!currentUser) {
         throw new Error('User not authenticated');
       }
+      if (backendDeletionEnabled) {
+        await deleteWithBackend('subject', subjectId);
+        toast.success('Subject and its contents deleted.');
+        return;
+      }
+
+      const subjectSnapshot = await getDocFromServer(doc(db, 'subjects', subjectId));
+      if (!subjectSnapshot.exists() || subjectSnapshot.data().userId !== currentUser.uid) throw new Error('Subject not found or permission denied.');
 
       // Get all topics under this subject
       const topicsQuery = query(
@@ -451,7 +476,7 @@ export const useNestedNotes = () => {
         where('userId', '==', currentUser.uid)
       );
 
-      const topicsSnapshot = await getDocs(topicsQuery);
+      const topicsSnapshot = await getDocsFromServer(topicsQuery);
 
       const batch = writeBatch(db);
       const conceptIdsToDelete = new Set();
@@ -472,21 +497,25 @@ export const useNestedNotes = () => {
         );
 
         const [byTopicSnap, byParentSnap] = await Promise.all([
-          getDocs(conceptsByTopicQuery),
-          getDocs(conceptsByParentQuery),
+          getDocsFromServer(conceptsByTopicQuery),
+          getDocsFromServer(conceptsByParentQuery),
         ]);
 
         byTopicSnap.docs.forEach((conceptDoc) => conceptIdsToDelete.add(conceptDoc.id));
 
-        for (const rootDoc of byParentSnap.docs) {
-          conceptIdsToDelete.add(rootDoc.id);
-          const nestedIds = await getAllNestedConcepts(rootDoc.id);
-          nestedIds.forEach((id) => conceptIdsToDelete.add(id));
-        }
+        // Older descendants may not have topicId, even when their parent does.
+        const roots = [...new Set([...byTopicSnap.docs, ...byParentSnap.docs].map((item) => item.id))];
+        roots.forEach((id) => conceptIdsToDelete.add(id));
+        const nestedIds = await getAllNestedConcepts(roots, { serverOnly: true });
+        nestedIds.forEach((id) => conceptIdsToDelete.add(id));
 
         batch.delete(topicDoc.ref);
       }
 
+      if (conceptIdsToDelete.size + topicsSnapshot.size + 1 > 500) {
+        throw new Error('Too many items to delete safely in one operation. Delete smaller topics first.');
+      }
+      await assertAttachmentsCanBeDeleted([...conceptIdsToDelete]);
       conceptIdsToDelete.forEach((conceptId) => {
         batch.delete(doc(db, 'concepts', conceptId));
       });
@@ -512,7 +541,7 @@ export const useNestedNotes = () => {
       toast.error(error.message || 'Failed to delete subject');
       throw error;
     }
-  }, [currentUser, getAllNestedConcepts]);
+  }, [currentUser, getAllNestedConcepts, assertAttachmentsCanBeDeleted]);
 
   // ============================================
   // TOGGLE FAVORITE
@@ -808,14 +837,15 @@ export const useNestedNotes = () => {
       if (!currentUser) {
         throw new Error('User not authenticated');
       }
-
-      let resolvedSubjectId = subjectId;
-      if (!resolvedSubjectId) {
-        const topicSnap = await getDoc(doc(db, 'topics', topicId));
-        if (topicSnap.exists()) {
-          resolvedSubjectId = topicSnap.data().subjectId;
-        }
+      if (backendDeletionEnabled) {
+        await deleteWithBackend('topic', topicId);
+        toast.success('Topic and its contents deleted.');
+        return;
       }
+
+      const topicSnap = await getDocFromServer(doc(db, 'topics', topicId));
+      if (!topicSnap.exists() || topicSnap.data().userId !== currentUser.uid) throw new Error('Topic not found or permission denied.');
+      const resolvedSubjectId = topicSnap.data().subjectId || subjectId;
 
       const conceptsByTopicQuery = query(
         collection(db, 'concepts'),
@@ -831,19 +861,22 @@ export const useNestedNotes = () => {
       );
 
       const [byTopicSnap, byParentSnap] = await Promise.all([
-        getDocs(conceptsByTopicQuery),
-        getDocs(conceptsByParentQuery),
+        getDocsFromServer(conceptsByTopicQuery),
+        getDocsFromServer(conceptsByParentQuery),
       ]);
 
       const conceptIdsToDelete = new Set();
       byTopicSnap.docs.forEach((conceptDoc) => conceptIdsToDelete.add(conceptDoc.id));
 
-      for (const rootDoc of byParentSnap.docs) {
-        conceptIdsToDelete.add(rootDoc.id);
-        const nestedIds = await getAllNestedConcepts(rootDoc.id);
-        nestedIds.forEach((id) => conceptIdsToDelete.add(id));
-      }
+      const roots = [...new Set([...byTopicSnap.docs, ...byParentSnap.docs].map((item) => item.id))];
+      roots.forEach((id) => conceptIdsToDelete.add(id));
+      const nestedIds = await getAllNestedConcepts(roots, { serverOnly: true });
+      nestedIds.forEach((id) => conceptIdsToDelete.add(id));
 
+      if (conceptIdsToDelete.size + 1 > 500) {
+        throw new Error('Too many items to delete safely in one operation. Delete smaller concept branches first.');
+      }
+      await assertAttachmentsCanBeDeleted([...conceptIdsToDelete]);
       const batch = writeBatch(db);
 
       conceptIdsToDelete.forEach((conceptId) => {
@@ -855,7 +888,8 @@ export const useNestedNotes = () => {
       await batch.commit();
 
       if (resolvedSubjectId) {
-        await updateSubjectStatistics(resolvedSubjectId);
+        try { await updateSubjectStatistics(resolvedSubjectId); }
+        catch (error) { logError('UpdateStatisticsAfterDelete', error, { resolvedSubjectId }); toast.error('Deleted, but statistics could not be refreshed.'); }
       }
 
       logOperation('DeleteTopic', 'success', { 
@@ -871,7 +905,7 @@ export const useNestedNotes = () => {
       toast.error(error.message || 'Failed to delete topic');
       throw error;
     }
-  }, [currentUser, getAllNestedConcepts, updateSubjectStatistics]);
+  }, [currentUser, getAllNestedConcepts, updateSubjectStatistics, assertAttachmentsCanBeDeleted]);
 
   // ============================================
   // FETCH TOPICS (Real-time)
@@ -1155,10 +1189,16 @@ export const useNestedNotes = () => {
       if (!currentUser) {
         throw new Error('User not authenticated');
       }
+      if (backendDeletionEnabled) {
+        await deleteWithBackend('concept', conceptId);
+        toast.success('Concept and its contents deleted.');
+        return;
+      }
 
       // Get concept to find topicId for stats update
       const conceptRef = doc(db, 'concepts', conceptId);
-      const conceptDoc = await getDoc(conceptRef);
+      const conceptDoc = await getDocFromServer(conceptRef);
+      if (!conceptDoc.exists() || conceptDoc.data().userId !== currentUser.uid) throw new Error('Concept not found or permission denied.');
       
       let topicId = null;
       if (conceptDoc.exists()) {
@@ -1168,7 +1208,7 @@ export const useNestedNotes = () => {
         const visitedAncestors = new Set([conceptId]);
         while (!topicId && currentData?.parentType === 'concept' && currentData.parentId && !visitedAncestors.has(currentData.parentId)) {
           visitedAncestors.add(currentData.parentId);
-          const ancestorSnap = await getDoc(doc(db, 'concepts', currentData.parentId));
+          const ancestorSnap = await getDocFromServer(doc(db, 'concepts', currentData.parentId));
           if (!ancestorSnap.exists()) break;
           currentData = ancestorSnap.data();
           topicId = currentData.topicId || (currentData.parentType === 'topic' ? currentData.parentId : null);
@@ -1176,8 +1216,12 @@ export const useNestedNotes = () => {
       }
 
       // Get all nested concepts
-      const nestedConceptIds = await getAllNestedConcepts(conceptId);
+      const nestedConceptIds = await getAllNestedConcepts(conceptId, { serverOnly: true });
 
+      if (nestedConceptIds.length + 1 > 500) {
+        throw new Error('Too many items to delete safely in one operation. Delete smaller concept branches first.');
+      }
+      await assertAttachmentsCanBeDeleted([conceptId, ...nestedConceptIds]);
       const batch = writeBatch(db);
 
       // Delete nested concepts
@@ -1191,12 +1235,14 @@ export const useNestedNotes = () => {
       await batch.commit();
 
       if (topicId) {
-        const topicDoc = await getDoc(doc(db, 'topics', topicId));
-        if (topicDoc.exists()) {
-          const subjectId = topicDoc.data().subjectId;
-          if (subjectId) {
-            await updateSubjectStatistics(subjectId);
+        try {
+          const topicDoc = await getDoc(doc(db, 'topics', topicId));
+          if (topicDoc.exists() && topicDoc.data().subjectId) {
+            await updateSubjectStatistics(topicDoc.data().subjectId);
           }
+        } catch (error) {
+          logError('UpdateStatisticsAfterDelete', error, { topicId });
+          toast.error('Deleted, but statistics could not be refreshed.');
         }
       }
 
@@ -1213,7 +1259,7 @@ export const useNestedNotes = () => {
       toast.error(error.message || 'Failed to delete concept');
       throw error;
     }
-  }, [currentUser, getAllNestedConcepts, updateSubjectStatistics]);
+  }, [currentUser, getAllNestedConcepts, updateSubjectStatistics, assertAttachmentsCanBeDeleted]);
 
   // ============================================
   // FETCH CONCEPTS (Real-time)

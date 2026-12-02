@@ -339,7 +339,7 @@ const SubjectCard = ({
                         e.stopPropagation();
                         if (
                           window.confirm(
-                            `Delete "${subject.title}" and all its contents?\n\nThis action cannot be undone.`
+                            `Delete "${subject.title}" and all its contents?\n\nThis action cannot be undone. Verified uploaded files require configured secure cleanup; unverified files block deletion. External links cannot be deleted by this app.`
                           )
                         ) {
                           onDelete(subject.id);
@@ -407,7 +407,7 @@ const SubjectCard = ({
                       e.stopPropagation();
                       if (
                         window.confirm(
-                          `Delete "${subject.title}" and all its contents?\n\nThis action cannot be undone.`
+                          `Delete "${subject.title}" and all its contents?\n\nThis action cannot be undone. Verified uploaded files require configured secure cleanup; unverified files block deletion. External links cannot be deleted by this app.`
                         )
                       ) {
                         onDelete(subject.id);

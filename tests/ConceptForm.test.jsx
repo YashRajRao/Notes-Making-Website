@@ -134,10 +134,19 @@ describe('single-save concept editor', () => {
     await waitFor(() => expect(mocks.upload).toHaveBeenCalledOnce());
     expect(screen.getByRole('button', { name: 'Create Concept' }).disabled).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Editor' }));
-    finish({ url: 'https://example.com/notes.pdf', publicId: 'id', bytes: 8, format: 'pdf' });
+    finish({ url: 'https://example.com/notes.pdf', publicId: 'id', managedAssetId: 'managed-id', bytes: 8, format: 'pdf' });
     await waitFor(() => expect(screen.getByRole('button', { name: 'Create Concept' }).disabled).toBe(false));
     save();
     await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
     expect(onSubmit.mock.calls[0][0].content.files[0].name).toBe('notes.pdf');
+    expect(onSubmit.mock.calls[0][0].content.files[0].managedAssetId).toBe('managed-id');
   });
+  it('warns that removing an uploaded file from a draft does not remove the cloud copy', async () => {
+    const file = { name: 'saved.pdf', publicId: 'notes-app/file', url: 'https://res.cloudinary.com/sample/raw/upload/file.pdf' };
+    render(<ConceptForm concept={{ id: 'c', title: 'Example', content: { content: '', images: [], files: [file], links: [], codeSnippets: [] } }} onSubmit={vi.fn()} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: /^Files/ }));
+    fireEvent.click(screen.getByTitle('Remove'));
+    expect(mocks.error).toHaveBeenCalledWith(expect.stringContaining('cloud file is not deleted'));
+  });
+
 });

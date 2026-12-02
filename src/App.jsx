@@ -10,7 +10,9 @@
 // import Login from './components/Auth/Login';
 // import Signup from './components/Auth/Signup';
 // import Loading from './components/Common/Loading';
-// import './App.css';
+// import WorkspaceIntegrity from './components/Notes/WorkspaceIntegrity';
+import DeletionStatus from './components/Common/DeletionStatus';
+import './App.css';
 
 // function AppContent() {
 //   const { currentUser } = useAuth();
@@ -170,7 +172,7 @@ function AppContent() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [workspaceView, setWorkspaceView] = useState('home');
   const [navigationTarget, setNavigationTarget] = useState(null);
-  const { data: workspaceData, loading: workspaceLoading, error: workspaceError, recordRecent, online } = useWorkspace();
+  const { data: workspaceData, loading: workspaceLoading, error: workspaceError, synced: workspaceSynced, recordRecent, online } = useWorkspace();
   const closeSidebar = useCallback(() => setSidebarOpen(false), []);
 
   useEffect(() => {
@@ -181,6 +183,16 @@ function AppContent() {
     setWorkspaceView('home');
     setNavigationTarget(null);
   }, [currentUser?.uid]);
+
+  useEffect(() => {
+    if (selectedSubject && workspaceSynced?.subjects && workspaceData.subjects && !workspaceError && !workspaceLoading &&
+        !workspaceData.subjects.some((subject) => subject.id === selectedSubject.id)) {
+      setSelectedSubject(null);
+      setBreadcrumbPath([]);
+      setNavigationTarget(null);
+      setWorkspaceView('home');
+    }
+  }, [selectedSubject, workspaceData.subjects, workspaceError, workspaceLoading, workspaceSynced?.subjects]);
 
   const handleSelectSubject = (subject) => {
     try {
@@ -269,6 +281,7 @@ function AppContent() {
           onNavigate={handleWorkspaceNavigate} onHome={handleBack} onViewChange={setWorkspaceView}
           selection={workspaceView !== 'home' ? null : navigationTarget} activeView={workspaceView} />
 
+        <DeletionStatus />
         {!online && <div role="status" className="bg-amber-50 px-4 py-2 text-center text-xs text-amber-800">Offline: saved text copies are available under Offline notes. Study updates require a connection.</div>}
         <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7">
           {workspaceView === 'home' && breadcrumbPath.length > 0 && (
@@ -276,7 +289,9 @@ function AppContent() {
           )}
 
           <ErrorBoundary>
-            {workspaceView === 'analytics' ? (
+            {workspaceView === 'integrity' ? (
+              <WorkspaceIntegrity onBack={handleBack} />
+            ) : workspaceView === 'analytics' ? (
               <WorkspaceAnalytics data={workspaceData} loading={workspaceLoading} error={workspaceError} onBack={handleBack} />
             ) : ['planner', 'flashcards', 'offline'].includes(workspaceView) ? (
               <StudyWorkspace key={workspaceView} view={workspaceView} onNavigate={handleWorkspaceNavigate} onBack={handleBack} />

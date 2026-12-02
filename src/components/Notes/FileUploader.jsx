@@ -173,6 +173,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useDropzone } from 'react-dropzone';
 import { FiUpload, FiFile, FiX, FiDownload, FiTrash2 } from 'react-icons/fi';
 import { useUpload } from '../../hooks/useUpload';
+import { hasUnmanagedAttachment } from '../../utils/deletionSafety';
 import toast from 'react-hot-toast';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -201,6 +202,7 @@ const FileUploader = ({ files = [], onFilesChange, onUploadChange }) => {
             name: file.name,
             url: result.url,
             publicId: result.publicId,
+            ...(result.managedAssetId ? { managedAssetId: result.managedAssetId } : {}),
             size: result.bytes,
             type: file.type,
             format: result.format,
@@ -248,7 +250,8 @@ const FileUploader = ({ files = [], onFilesChange, onUploadChange }) => {
     filesRef.current = updatedFiles;
     setLocalFiles(updatedFiles);
     onFilesChange(updatedFiles);
-    toast.success('File removed');
+    if (hasUnmanagedAttachment(localFiles[index])) toast.error('File removed from the draft only; the cloud file is not deleted.');
+    else toast.success('File removed');
   };
 
   const formatFileSize = (bytes) => {

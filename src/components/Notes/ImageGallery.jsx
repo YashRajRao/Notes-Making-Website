@@ -298,6 +298,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useDropzone } from 'react-dropzone';
 import { FiImage, FiX, FiZoomIn, FiTrash2, FiLink } from 'react-icons/fi';
 import { useUpload } from '../../hooks/useUpload';
+import { hasUnmanagedAttachment } from '../../utils/deletionSafety';
 import toast from 'react-hot-toast';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -330,6 +331,7 @@ const ImageGallery = ({ images = [], onImagesChange, onUploadChange, onDraftChan
           return {
             url: result.url,
             publicId: result.publicId,
+            ...(result.managedAssetId ? { managedAssetId: result.managedAssetId } : {}),
             caption: '',
             uploadedAt: new Date().toISOString(),
             width: 0,
@@ -406,7 +408,8 @@ const ImageGallery = ({ images = [], onImagesChange, onUploadChange, onDraftChan
     imagesRef.current = updatedImages;
     setLocalImages(updatedImages);
     onImagesChange(updatedImages);
-    toast.success('Image removed');
+    if (hasUnmanagedAttachment(localImages[index])) toast.error('Image removed from the draft only; the cloud file is not deleted.');
+    else toast.success('Image removed');
   };
 
   const updateCaption = (index, caption) => {
@@ -435,6 +438,7 @@ const ImageGallery = ({ images = [], onImagesChange, onUploadChange, onDraftChan
               pastedImages.push({
                 url: result.url,
                 publicId: result.publicId,
+                ...(result.managedAssetId ? { managedAssetId: result.managedAssetId } : {}),
                 caption: '',
                 uploadedAt: new Date().toISOString(),
                 width: 0,

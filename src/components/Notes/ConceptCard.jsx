@@ -239,7 +239,7 @@ const ConceptCard = ({
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                if (!disabled && window.confirm('Delete this concept and all nested concepts?')) {
+                if (!disabled && window.confirm('Delete this concept and all nested concepts? This cannot be undone. Verified uploaded files require configured secure cleanup; unverified files block deletion. External links cannot be deleted by this app.')) {
                   onDelete(concept.id);
                 }
               }}

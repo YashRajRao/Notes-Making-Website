@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import SubjectsView from '../src/components/Notes/SubjectsView';
 import TopicsView from '../src/components/Notes/TopicsView';
 import { WorkspaceContext } from '../src/context/useWorkspace';
@@ -27,6 +27,15 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('workspace pagination', () => {
+  it('shows all three subject filters and switches between them', () => {
+    render(<SubjectsView onSelectSubject={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: /all subjects/i }));
+    expect(within(screen.getByRole('listbox', { name: 'Subject filters' })).getAllByRole('option').map((option) => option.textContent)).toEqual(['All Subjects', 'Favorites', 'Archived']);
+    fireEvent.click(screen.getByRole('option', { name: /favorites/i }));
+    expect(screen.getByRole('button', { name: /favorites/i })).toBeTruthy();
+    expect(screen.getByLabelText('Sort workspace')).toBeTruthy();
+  });
+
   it('shows three subjects per page, resets for search, and clamps after deletion', async () => {
     const { rerender } = render(<SubjectsView onSelectSubject={vi.fn()} />);
     expect(screen.getAllByTestId('subject-card')).toHaveLength(3);
