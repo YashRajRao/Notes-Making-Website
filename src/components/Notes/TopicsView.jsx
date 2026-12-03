@@ -895,7 +895,7 @@ const TopicsView = ({ subject, onBack, navigationTarget }) => {
     createConcept,
     updateConcept,
     deleteConcept,
-  } = useNestedNotes();
+  } = useNestedNotes({ subscribeSubjects: false });
 
   // ============================================
   // STATE MANAGEMENT
@@ -934,8 +934,12 @@ const TopicsView = ({ subject, onBack, navigationTarget }) => {
 
   const currentSubject = useMemo(() => {
     if (!subject?.id) return subject;
-    return subjects.find((item) => item.id === subject.id) || subject;
-  }, [subjects, subject]);
+    return (
+      workspaceData?.subjects?.find((item) => item.id === subject.id) ||
+      subjects?.find((item) => item.id === subject.id) ||
+      subject
+    );
+  }, [workspaceData?.subjects, subjects, subject]);
 
   // ============================================
   // FILTERED TOPICS (SEARCH FUNCTIONALITY)
@@ -1481,7 +1485,7 @@ const TopicsView = ({ subject, onBack, navigationTarget }) => {
         </div>
       </div>
 
-      {topics.length > 0 && <div className="flex justify-end"><SortSelect /></div>}
+      {topics.length > 0 && <div className="flex justify-end"><SortSelect align="right" disabled={isLoading} /></div>}
       {topics.length > 0 && (
         <TopicSearch
           searchTerm={searchTerm}

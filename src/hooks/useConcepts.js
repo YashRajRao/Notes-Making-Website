@@ -53,6 +53,9 @@ const logError = (context, error, additionalInfo = {}) => {
 // ============================================
 // CONTENT PARSING UTILITY
 // ============================================
+const parsedContentCache = new Map();
+const MAX_PARSED_CONTENT_CACHE = 250;
+
 const parseConceptContent = (content) => {
   if (!content) {
     return null;
@@ -81,6 +84,9 @@ const parseConceptContent = (content) => {
   }
   
   if (typeof content === 'string') {
+    if (parsedContentCache.has(content)) {
+      return parsedContentCache.get(content);
+    }
     try {
       const parsed = JSON.parse(content);
       
@@ -93,6 +99,11 @@ const parseConceptContent = (content) => {
           codeSnippets: Array.isArray(parsed.codeSnippets) ? parsed.codeSnippets : [],
           metadata: parsed.metadata || {}
         };
+        if (parsedContentCache.size >= MAX_PARSED_CONTENT_CACHE) {
+          const oldestKey = parsedContentCache.keys().next().value;
+          parsedContentCache.delete(oldestKey);
+        }
+        parsedContentCache.set(content, validContent);
         
         if (import.meta.env.DEV) {
           console.log('✅ [useConcepts] Content parsed successfully:', {
@@ -355,17 +366,17 @@ export const useConcepts = (parentId, parentType, includeDescendants = false) =>
           const updateCombinedConcepts = () => {
             if (!isSubscribed) return;
             try {
-              const mergedMap = new Map();
+              const rawDocMap = new Map();
               directDocs.forEach((conceptDoc) => {
-                mergedMap.set(conceptDoc.id, mapConceptDoc(conceptDoc));
+                rawDocMap.set(conceptDoc.id, conceptDoc);
               });
               topicDocs.forEach((conceptDoc) => {
-                mergedMap.set(conceptDoc.id, mapConceptDoc(conceptDoc));
+                rawDocMap.set(conceptDoc.id, conceptDoc);
               });
 
-              const conceptsData = Array.from(mergedMap.values()).sort(
-                (a, b) => (a.order || 0) - (b.order || 0)
-              );
+              const conceptsData = Array.from(rawDocMap.values())
+                .map(mapConceptDoc)
+                .sort((a, b) => (a.order || 0) - (b.order || 0));
 
               setConcepts(conceptsData);
               setError(null);

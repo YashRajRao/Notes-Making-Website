@@ -324,11 +324,12 @@
 // };
 
 // export default CodeSnippetManager; 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, lazy, Suspense } from 'react';
 import { FiPlus, FiCode, FiAlertCircle } from 'react-icons/fi';
-import CodeSnippetCard from './CodeSnippetCard';
 import toast from 'react-hot-toast';
 import { motion, AnimatePresence } from 'framer-motion';
+
+const CodeSnippetCard = lazy(() => import('./CodeSnippetCard'));
 
 // Supported programming languages
 const SUPPORTED_LANGUAGES = [
@@ -662,11 +663,19 @@ const CodeSnippetManager = ({ snippets = [], onSnippetsChange, onDraftChange }) 
               exit={{ opacity: 0, y: -10 }}
               transition={{ delay: index * 0.05, duration: 0.3 }}
             >
-              <CodeSnippetCard
-                snippet={snippet}
-                onDelete={handleDelete}
-                getLanguageIcon={getLanguageIcon}
-              />
+              <Suspense
+                fallback={
+                  <pre className="p-3 bg-slate-900 text-slate-100 rounded-lg font-mono text-xs overflow-x-auto">
+                    {snippet.code}
+                  </pre>
+                }
+              >
+                <CodeSnippetCard
+                  snippet={snippet}
+                  onDelete={handleDelete}
+                  getLanguageIcon={getLanguageIcon}
+                />
+              </Suspense>
             </motion.div>
           ))}
         </AnimatePresence>

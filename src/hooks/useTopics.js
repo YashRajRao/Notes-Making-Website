@@ -5,9 +5,7 @@ import {
   query, 
   where, 
   onSnapshot, 
-  getDocs, 
-  doc, 
-  getDoc 
+  getDocs 
 } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { useAuth } from '../context/AuthContext';
@@ -62,33 +60,11 @@ export const useTopics = (subjectId) => {
       }
     };
 
-    const setupTopicsListener = async () => {
+    const setupTopicsListener = () => {
       try {
         setLoading(true);
         setError(null);
-        
-        const subjectRef = doc(db, 'subjects', subjectId);
-        const subjectSnap = await getDoc(subjectRef);
-        
-        if (!isSubscribed) return;
 
-        if (!subjectSnap.exists()) {
-          console.error('Subject not found');
-          setTopics([]);
-          setError('Subject not found');
-          setLoading(false);
-          return;
-        }
-        
-        const subjectData = subjectSnap.data();
-        if (subjectData.userId !== currentUser.uid) {
-          console.error('Permission denied to access this subject');
-          setTopics([]);
-          setError('Permission denied to access this subject');
-          setLoading(false);
-          return;
-        }
-        
         const topicsQuery = query(
           collection(db, 'topics'),
           where('subjectId', '==', subjectId),

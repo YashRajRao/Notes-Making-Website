@@ -120,8 +120,7 @@
 // export default CodeSnippetCard; 
 import { useState } from 'react';
 import { FiCopy, FiTrash2, FiCheck, FiCode } from 'react-icons/fi';
-import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
-import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
+import { SyntaxHighlighter, vscDarkPlus } from '../../utils/syntaxHighlighter';
 import toast from 'react-hot-toast';
 import { motion } from 'framer-motion';
 

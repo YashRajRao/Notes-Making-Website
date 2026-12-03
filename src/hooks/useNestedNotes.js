@@ -76,11 +76,12 @@ export const parseConceptContent = (content) => {
 // ============================================
 // MAIN HOOK
 // ============================================
-export const useNestedNotes = () => {
+export const useNestedNotes = (options = {}) => {
+  const { subscribeSubjects = true } = options;
   const { currentUser } = useAuth();
   
   const [subjects, setSubjects] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(subscribeSubjects);
   const [error, setError] = useState(null);
 
   // ============================================
@@ -215,6 +216,11 @@ export const useNestedNotes = () => {
   // FETCH SUBJECTS (Real-time)
   // ============================================
   useEffect(() => {
+    if (!subscribeSubjects) {
+      setLoading(false);
+      return;
+    }
+
     if (!currentUser) {
       setSubjects([]);
       setLoading(false);
@@ -287,7 +293,7 @@ export const useNestedNotes = () => {
       unsubscribe();
       logOperation('Cleanup', 'success', { component: 'SubjectsListener' });
     };
-  }, [currentUser]);
+  }, [currentUser, subscribeSubjects]);
 
   // ============================================
   // CREATE SUBJECT
@@ -656,30 +662,35 @@ export const useNestedNotes = () => {
       });
 
       const conceptIdSet = new Set();
-      for (const topicDoc of topicsSnapshot.docs) {
-        const byTopicQuery = query(
-          collection(db, 'concepts'),
-          where('topicId', '==', topicDoc.id),
-          where('userId', '==', currentUser.uid)
-        );
-        const byTopicSnap = await getDocs(byTopicQuery);
-        byTopicSnap.docs.forEach((cDoc) => conceptIdSet.add(cDoc.id));
-
-        const byParentQuery = query(
-          collection(db, 'concepts'),
-          where('parentId', '==', topicDoc.id),
-          where('parentType', '==', 'topic'),
-          where('userId', '==', currentUser.uid)
-        );
-        const byParentSnap = await getDocs(byParentQuery);
-        for (const cDoc of byParentSnap.docs) {
-          conceptIdSet.add(cDoc.id);
-          if (!cDoc.data().topicId) {
-            const nestedIds = await getAllNestedConcepts(cDoc.id);
-            nestedIds.forEach((id) => conceptIdSet.add(id));
-          }
-        }
-      }
+      await Promise.all(
+        topicsSnapshot.docs.map(async (topicDoc) => {
+          const byTopicQuery = query(
+            collection(db, 'concepts'),
+            where('topicId', '==', topicDoc.id),
+            where('userId', '==', currentUser.uid)
+          );
+          const byParentQuery = query(
+            collection(db, 'concepts'),
+            where('parentId', '==', topicDoc.id),
+            where('parentType', '==', 'topic'),
+            where('userId', '==', currentUser.uid)
+          );
+          const [byTopicSnap, byParentSnap] = await Promise.all([
+            getDocs(byTopicQuery),
+            getDocs(byParentQuery),
+          ]);
+          byTopicSnap.docs.forEach((cDoc) => conceptIdSet.add(cDoc.id));
+          await Promise.all(
+            byParentSnap.docs.map(async (cDoc) => {
+              conceptIdSet.add(cDoc.id);
+              if (!cDoc.data().topicId) {
+                const nestedIds = await getAllNestedConcepts(cDoc.id);
+                nestedIds.forEach((id) => conceptIdSet.add(id));
+              }
+            })
+          );
+        })
+      );
 
       const totalConcepts = conceptIdSet.size;
 
@@ -746,7 +757,7 @@ export const useNestedNotes = () => {
 
       const docRef = await addDoc(collection(db, 'topics'), topic);
 
-      await updateSubjectStatistics(subjectId);
+      void updateSubjectStatistics(subjectId);
 
       logOperation('CreateTopic', 'success', { 
         operationId, 
@@ -808,7 +819,7 @@ export const useNestedNotes = () => {
       await updateDoc(topicRef, updateData);
 
       if (existingTopicData.subjectId) {
-        await updateSubjectStatistics(existingTopicData.subjectId);
+        void updateSubjectStatistics(existingTopicData.subjectId);
       }
 
       logOperation('UpdateTopic', 'success', { operationId, topicId });
@@ -1053,13 +1064,19 @@ export const useNestedNotes = () => {
       // Save to Firestore
       const docRef = await addDoc(collection(db, 'concepts'), concept);
 
-      const topicDoc = await getDoc(doc(db, 'topics', topicId));
-      if (topicDoc.exists()) {
-        const subjectId = topicDoc.data().subjectId;
-        if (subjectId) {
-          await updateSubjectStatistics(subjectId);
-        }
-      }
+      void getDoc(doc(db, 'topics', topicId))
+        .then((topicDoc) => {
+          if (topicDoc.exists()) {
+            const subjectId = topicDoc.data().subjectId;
+            if (subjectId) {
+              return updateSubjectStatistics(subjectId);
+            }
+          }
+          return null;
+        })
+        .catch((statsErr) => {
+          logError('UpdateStatisticsAfterCreateConcept', statsErr, { topicId });
+        });
 
       logOperation('CreateConcept', 'success', {
         operationId,

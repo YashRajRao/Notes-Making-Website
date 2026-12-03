@@ -1,12 +1,14 @@
 
 import { FiX, FiEdit2, FiClock, FiCalendar, FiFileText, FiImage, FiFile, FiCode, FiLink, FiInbox } from 'react-icons/fi';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, lazy, Suspense } from 'react';
 import ImageDisplay from './ImageDisplay';
 import FilesList from './FilesList';
 import LinksDisplay from './LinksDisplay';
-import CodeSnippetsDisplay from './CodeSnippetsDisplay';
 import { extractPlainTextFromNote, parseStructuredNoteBlocks } from '../../utils/fileUtils';
+import { getNoteTypographyClasses, NOTE_READER_SURFACE_CLASSES } from '../../utils/noteStyles';
+
+const CodeSnippetsDisplay = lazy(() => import('./CodeSnippetsDisplay'));
 
 const formatConceptDate = (timestamp) => {
   if (!timestamp) return null;
@@ -41,122 +43,70 @@ const renderInlineRuns = (runs) => {
     }
 
     if (run.code) {
-      return (
-        <code
-          key={idx}
-          className="px-1.5 py-0.5 mx-0.5 bg-slate-100 text-indigo-950 border border-slate-200 rounded font-mono text-[0.88em]"
-        >
-          {run.text}
-        </code>
-      );
+      return <code key={idx}>{run.text}</code>;
     }
 
     let node = run.text;
 
     if (run.bold) {
-      node = <strong className="font-bold text-slate-900">{node}</strong>;
+      node = <strong>{node}</strong>;
     }
     if (run.italic) {
-      node = <em className="italic">{node}</em>;
+      node = <em>{node}</em>;
     }
     if (run.underline) {
-      node = <u className="underline underline-offset-2">{node}</u>;
+      node = <u>{node}</u>;
     }
     if (run.highlight) {
-      node = (
-        <mark className="bg-yellow-200/90 text-slate-900 px-1 rounded-sm">
-          {node}
-        </mark>
-      );
+      node = <mark>{node}</mark>;
     }
 
     return <span key={idx}>{node}</span>;
   });
 };
 
-const SIZE_PRESETS = {
-  sm: {
-    h1: 'text-base sm:text-lg',
-    h2: 'text-sm sm:text-base',
-    h3: 'text-xs sm:text-sm',
-    body: 'text-xs sm:text-sm leading-[1.55]',
-  },
-  md: {
-    h1: 'text-lg sm:text-xl',
-    h2: 'text-base sm:text-[17px]',
-    h3: 'text-sm sm:text-[15px]',
-    body: 'text-sm sm:text-[15px] leading-[1.58]',
-  },
-  lg: {
-    h1: 'text-xl sm:text-2xl',
-    h2: 'text-lg sm:text-xl',
-    h3: 'text-base sm:text-lg',
-    body: 'text-base sm:text-[17px] leading-[1.62]',
-  },
-};
-
-const renderFormattedNotes = (rawText, sizeKey = 'md') => {
+const renderFormattedNotes = (rawText) => {
   const blocks = parseStructuredNoteBlocks(rawText);
   if (blocks.length === 0) return null;
 
-  const sz = SIZE_PRESETS[sizeKey] || SIZE_PRESETS.md;
-
   return blocks.map((block, index) => {
+    if (block.type === 'spacer') {
+      return (
+        <p key={index}>
+          <br />
+        </p>
+      );
+    }
+
     if (block.type === 'hr') {
-      return <hr key={index} className="my-2 border-gray-200" />;
+      return <hr key={index} />;
     }
 
     if (block.type === 'codeblock') {
       return (
-        <pre
-          key={index}
-          className="my-1.5 p-2.5 sm:p-3 bg-slate-900 text-slate-100 rounded-lg overflow-x-auto font-mono text-xs sm:text-[13px] leading-relaxed"
-        >
+        <pre key={index}>
           <code>{block.code}</code>
         </pre>
       );
     }
 
     if (block.type === 'h1') {
-      return (
-        <h1
-          key={index}
-          className={`${sz.h1} font-extrabold text-slate-900 mt-3 first:mt-0 mb-1 pb-1 border-b border-indigo-200 leading-snug`}
-        >
-          {renderInlineRuns(block.runs)}
-        </h1>
-      );
+      return <h1 key={index}>{renderInlineRuns(block.runs)}</h1>;
     }
 
     if (block.type === 'h2') {
-      return (
-        <h2
-          key={index}
-          className={`${sz.h2} font-bold text-slate-800 mt-2.5 first:mt-0 mb-1 pl-2.5 border-l-[3px] border-indigo-600 leading-snug`}
-        >
-          {renderInlineRuns(block.runs)}
-        </h2>
-      );
+      return <h2 key={index}>{renderInlineRuns(block.runs)}</h2>;
     }
 
     if (block.type === 'h3') {
-      return (
-        <h3
-          key={index}
-          className={`${sz.h3} font-bold text-indigo-950 mt-2 first:mt-0 mb-0.5 leading-snug`}
-        >
-          {renderInlineRuns(block.runs)}
-        </h3>
-      );
+      return <h3 key={index}>{renderInlineRuns(block.runs)}</h3>;
     }
 
     if (block.type === 'ul') {
       return (
-        <ul key={index} className={`list-disc pl-5 my-1 space-y-0.5 text-slate-700 ${sz.body}`}>
+        <ul key={index}>
           {block.items.map((item, liIdx) => (
-            <li key={liIdx} className="leading-[1.52]">
-              {renderInlineRuns(item.runs)}
-            </li>
+            <li key={liIdx}>{renderInlineRuns(item.runs)}</li>
           ))}
         </ul>
       );
@@ -164,32 +114,19 @@ const renderFormattedNotes = (rawText, sizeKey = 'md') => {
 
     if (block.type === 'ol') {
       return (
-        <ol key={index} className={`list-decimal pl-5 my-1 space-y-0.5 text-slate-700 ${sz.body}`}>
+        <ol key={index}>
           {block.items.map((item, liIdx) => (
-            <li key={liIdx} className="leading-[1.52]">
-              {renderInlineRuns(item.runs)}
-            </li>
+            <li key={liIdx}>{renderInlineRuns(item.runs)}</li>
           ))}
         </ol>
       );
     }
 
     if (block.type === 'callout') {
-      return (
-        <blockquote
-          key={index}
-          className={`my-1.5 pl-3 pr-2.5 py-1.5 bg-amber-50 border-l-[3px] border-amber-500 rounded-r-lg text-slate-800 ${sz.body}`}
-        >
-          {renderInlineRuns(block.runs)}
-        </blockquote>
-      );
+      return <blockquote key={index}>{renderInlineRuns(block.runs)}</blockquote>;
     }
 
-    return (
-      <p key={index} className={`text-slate-700 my-1 whitespace-pre-wrap ${sz.body}`}>
-        {renderInlineRuns(block.runs)}
-      </p>
-    );
+    return <p key={index}>{renderInlineRuns(block.runs)}</p>;
   });
 };
 
@@ -284,8 +221,8 @@ const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
             transition={{ duration: 0.2, ease: 'easeInOut' }}
             className="w-full"
           >
-            <div className="bg-white rounded-xl p-4 sm:p-5 border border-gray-200 shadow-xs">
-              <div className="flex items-center justify-between gap-2 pb-2.5 mb-3 border-b border-gray-100">
+            <div className="bg-white rounded-xl p-3 sm:p-4 border border-slate-200 shadow-xs">
+              <div className="flex items-center justify-between gap-2 px-1 pb-2.5 mb-2 border-b border-gray-100">
                 <span className="text-xs font-bold uppercase tracking-wider text-indigo-700">
                   Study Notes
                 </span>
@@ -310,8 +247,8 @@ const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
                   ))}
                 </div>
               </div>
-              <div className="text-slate-700">
-                {renderFormattedNotes(concept.content.content, readerSize)}
+              <div className={`${NOTE_READER_SURFACE_CLASSES} ${getNoteTypographyClasses(readerSize)}`}>
+                {renderFormattedNotes(concept.content.content)}
               </div>
             </div>
           </motion.div>
@@ -355,7 +292,9 @@ const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
             transition={{ duration: 0.2, ease: 'easeInOut' }}
             className="w-full"
           >
-            <CodeSnippetsDisplay codeSnippets={concept.content.codeSnippets} />
+            <Suspense fallback={<div className="py-8 text-center text-xs text-slate-500">Loading code snippets...</div>}>
+              <CodeSnippetsDisplay codeSnippets={concept.content.codeSnippets} />
+            </Suspense>
           </motion.div>
         );
 
@@ -391,7 +330,7 @@ const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
         animate={{ scale: 1, opacity: 1, y: 0 }}
         exit={{ scale: 0.97, opacity: 0, y: 12 }}
         transition={{ duration: 0.18 }}
-        className="relative bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-5xl my-2 sm:my-6 flex flex-col max-h-[92dvh] sm:max-h-[90vh] overflow-hidden"
+        className="relative bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-4xl my-2 sm:my-6 flex flex-col max-h-[92dvh] sm:max-h-[90vh] overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex-shrink-0 border-b border-slate-200/80 bg-white">

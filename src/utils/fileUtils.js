@@ -1,6 +1,5 @@
 import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
 import { collection, query, where, getDocs } from 'firebase/firestore';
-import { jsPDF } from 'jspdf';
 import { auth, db, storage } from '../config/firebase';
 import toast from 'react-hot-toast';
 
@@ -12,7 +11,9 @@ const logOperation = (operation, status, details = {}) => {
     timestamp: new Date().toISOString(),
     ...details
   };
-  console.log(`[fileUtils] ${operation}:`, log);
+  if (import.meta.env?.DEV) {
+    console.log(`[fileUtils] ${operation}:`, log);
+  }
   return log;
 };
 
@@ -398,11 +399,11 @@ const normalizePdfText = (value) => {
     .trim();
 };
 
-export const decodeHtmlEntities = (str) => {
+const decodeHtmlEntitiesPreservingNbsp = (str) => {
   if (!str || typeof str !== 'string') return '';
   return str
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&#160;/g, ' ')
+    .replace(/&nbsp;/gi, '\u00A0')
+    .replace(/&#160;/g, '\u00A0')
     .replace(/&amp;/gi, '&')
     .replace(/&lt;/gi, '<')
     .replace(/&gt;/gi, '>')
@@ -412,10 +413,15 @@ export const decodeHtmlEntities = (str) => {
       const cp = parseInt(hex, 16);
       return Number.isFinite(cp) ? String.fromCodePoint(cp) : '';
     })
-    .replace(/&#(\d+);/g, (_, dec) => {
+    .replace(/&#(\d+);/gi, (_, dec) => {
       const cp = parseInt(dec, 10);
       return Number.isFinite(cp) ? String.fromCodePoint(cp) : '';
     });
+};
+
+export const decodeHtmlEntities = (str) => {
+  if (!str || typeof str !== 'string') return '';
+  return decodeHtmlEntitiesPreservingNbsp(str).replace(/\u00A0/g, ' ');
 };
 
 export const escapeHtml = (str) => {
@@ -449,6 +455,264 @@ export const extractPlainTextFromNote = (raw) => {
     .trim();
 };
 
+const INLINE_NOTE_TAGS = new Set(['strong', 'em', 'u', 'mark', 'code']);
+const TOP_TEXT_BLOCK_TAGS = new Set(['p', 'h1', 'h2', 'h3']);
+
+const flattenNormalizedNoteHtml = (inputHtml) => {
+  const tokens = inputHtml.split(/(<\/?[a-z0-9]+>)/gi);
+  const out = [];
+  const openInline = [];
+
+  let inPre = false;
+  let preBuffer = '';
+  let listTag = null;
+  let inLi = false;
+  let liBuffer = '';
+  let listItems = [];
+  let inBlockquote = false;
+  let quoteBuffer = '';
+  let activeBlock = null;
+  let blockBuffer = '';
+
+  const closeInlineTagsOn = (buf) => {
+    let res = buf;
+    for (let i = openInline.length - 1; i >= 0; i--) {
+      res += `</${openInline[i]}>`;
+    }
+    return res;
+  };
+
+  const reopenInlineTags = () => openInline.map((t) => `<${t}>`).join('');
+
+  const openTopBlock = (tag) => {
+    activeBlock = tag;
+    blockBuffer = reopenInlineTags();
+  };
+
+  const flushTopBlock = (isExplicitClose = false) => {
+    if (!activeBlock) return;
+    const closedBuf = closeInlineTagsOn(blockBuffer);
+    const plainVisible = decodeHtmlEntities(closedBuf.replace(/<[^>]+>/g, '')).trim();
+    if (plainVisible.length > 0) {
+      out.push(`<${activeBlock}>${closedBuf}</${activeBlock}>`);
+    } else if (isExplicitClose || /<br>|&nbsp;|&#160;|\u00A0/i.test(closedBuf)) {
+      out.push('<p><br></p>');
+    }
+    activeBlock = null;
+    blockBuffer = '';
+  };
+
+  const flushLi = () => {
+    if (!inLi) return;
+    const closedBuf = closeInlineTagsOn(liBuffer).replace(/(?:<br>)$/i, '');
+    const plainVisible = decodeHtmlEntities(closedBuf.replace(/<[^>]+>/g, '')).trim();
+    if (plainVisible.length > 0) {
+      listItems.push(`<li>${closedBuf}</li>`);
+    }
+    inLi = false;
+    liBuffer = '';
+  };
+
+  const flushList = () => {
+    flushLi();
+    if (listTag && listItems.length > 0) {
+      out.push(`<${listTag}>${listItems.join('')}</${listTag}>`);
+    }
+    listTag = null;
+    listItems = [];
+  };
+
+  const flushBlockquote = () => {
+    if (!inBlockquote) return;
+    const closedBuf = closeInlineTagsOn(quoteBuffer).replace(/(?:<br>)$/i, '');
+    const plainVisible = decodeHtmlEntities(closedBuf.replace(/<[^>]+>/g, '')).trim();
+    if (plainVisible.length > 0) {
+      out.push(`<blockquote>${closedBuf}</blockquote>`);
+    }
+    inBlockquote = false;
+    quoteBuffer = '';
+  };
+
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i];
+    if (!token) continue;
+
+    const tagMatch = token.match(/^<(\/?)([a-z0-9]+)>$/i);
+    if (!tagMatch) {
+      if (inPre) {
+        preBuffer += token;
+      } else if (inLi) {
+        liBuffer += token;
+      } else if (inBlockquote) {
+        quoteBuffer += token;
+      } else if (listTag) {
+        // Ignore stray inter-item whitespace inside <ul>/<ol>
+        if (decodeHtmlEntities(token).trim()) {
+          inLi = true;
+          liBuffer = reopenInlineTags() + token;
+        }
+      } else {
+        if (!activeBlock) {
+          // Ignore structural newline indentation between top-level block tags
+          if (/^\s*$/.test(token) && token.includes('\n')) {
+            continue;
+          }
+          if (!token) continue;
+          openTopBlock('p');
+        }
+        blockBuffer += token;
+      }
+      continue;
+    }
+
+    const isClose = Boolean(tagMatch[1]);
+    const tag = tagMatch[2].toLowerCase();
+
+    if (inPre) {
+      if (isClose && tag === 'pre') {
+        out.push(`<pre>${preBuffer}</pre>`);
+        inPre = false;
+        preBuffer = '';
+      } else if (tag === 'code') {
+        preBuffer += token;
+      } else if (tag === 'br' && !isClose) {
+        preBuffer += '\n';
+      } else if (isClose && TOP_TEXT_BLOCK_TAGS.has(tag)) {
+        preBuffer += '\n';
+      }
+      continue;
+    }
+
+    if (!isClose && tag === 'pre') {
+      flushTopBlock(false);
+      flushBlockquote();
+      flushList();
+      inPre = true;
+      preBuffer = '';
+      continue;
+    }
+
+    if (!isClose && tag === 'hr') {
+      flushTopBlock(false);
+      flushBlockquote();
+      flushList();
+      out.push('<hr>');
+      continue;
+    }
+
+    if (tag === 'ul' || tag === 'ol') {
+      if (!isClose) {
+        flushTopBlock(false);
+        flushBlockquote();
+        if (listTag && listTag !== tag) flushList();
+        if (!listTag) listTag = tag;
+      } else if (listTag === tag) {
+        flushList();
+      }
+      continue;
+    }
+
+    if (tag === 'li') {
+      if (!listTag) {
+        flushTopBlock(false);
+        flushBlockquote();
+        listTag = 'ul';
+      }
+      if (!isClose) {
+        flushLi();
+        inLi = true;
+        liBuffer = reopenInlineTags();
+      } else {
+        flushLi();
+      }
+      continue;
+    }
+
+    if (tag === 'blockquote') {
+      if (!isClose) {
+        flushTopBlock(false);
+        flushList();
+        if (!inBlockquote) {
+          inBlockquote = true;
+          quoteBuffer = reopenInlineTags();
+        }
+      } else {
+        flushBlockquote();
+      }
+      continue;
+    }
+
+    if (TOP_TEXT_BLOCK_TAGS.has(tag)) {
+      if (inLi) {
+        if (!isClose && decodeHtmlEntities(liBuffer.replace(/<[^>]+>/g, '')).trim()) {
+          liBuffer += '<br>';
+        }
+        continue;
+      }
+      if (inBlockquote) {
+        if (!isClose && decodeHtmlEntities(quoteBuffer.replace(/<[^>]+>/g, '')).trim()) {
+          quoteBuffer += '<br>';
+        }
+        continue;
+      }
+      if (!isClose) {
+        flushTopBlock(false);
+        openTopBlock(tag);
+      } else if (activeBlock) {
+        flushTopBlock(true);
+      }
+      continue;
+    }
+
+    if (tag === 'br') {
+      if (!isClose) {
+        if (inLi) {
+          liBuffer += '<br>';
+        } else if (inBlockquote) {
+          quoteBuffer += '<br>';
+        } else {
+          if (!activeBlock) openTopBlock('p');
+          blockBuffer += '<br>';
+        }
+      }
+      continue;
+    }
+
+    if (INLINE_NOTE_TAGS.has(tag)) {
+      if (!isClose) {
+        if (!openInline.includes(tag)) openInline.push(tag);
+        if (inLi) {
+          liBuffer += `<${tag}>`;
+        } else if (inBlockquote) {
+          quoteBuffer += `<${tag}>`;
+        } else {
+          if (!activeBlock) openTopBlock('p');
+          blockBuffer += `<${tag}>`;
+        }
+      } else {
+        const idx = openInline.lastIndexOf(tag);
+        if (idx !== -1) openInline.splice(idx, 1);
+        if (inLi) {
+          liBuffer += `</${tag}>`;
+        } else if (inBlockquote) {
+          quoteBuffer += `</${tag}>`;
+        } else if (activeBlock) {
+          blockBuffer += `</${tag}>`;
+        }
+      }
+    }
+  }
+
+  if (inPre) {
+    out.push(`<pre>${preBuffer}</pre>`);
+  }
+  flushBlockquote();
+  flushList();
+  flushTopBlock(false);
+
+  return out.join('');
+};
+
 export const sanitizeNoteHtml = (rawHtml) => {
   if (!rawHtml || typeof rawHtml !== 'string') return '';
 
@@ -458,25 +722,32 @@ export const sanitizeNoteHtml = (rawHtml) => {
     .replace(/<(?:script|style|iframe|object|embed|meta|link)[\s\S]*?<\/(?:script|style|iframe|object|embed)>/gi, '')
     .replace(/<(?:meta|link|img|input|button|form)[^>]*\/?>/gi, '');
 
-  html = html.replace(/<span\b([^>]*)>([\s\S]*?)<\/span>/gi, (_, attrs, inner) => {
-    const styleMatch = attrs.match(/style\s*=\s*["']([^"']*)["']/i);
-    if (!styleMatch) return inner;
-    const style = styleMatch[1];
-    let wrapped = inner;
-    if (/background(?:-color)?\s*:\s*(?!transparent|none|rgba?\(\s*0\s*,\s*0\s*,\s*0\s*,\s*0\s*\)|#fff(?:fff)?\b|white\b)/i.test(style)) {
-      wrapped = `<mark>${wrapped}</mark>`;
-    }
-    if (/font-weight\s*:\s*(?:bold|[6-9]00)/i.test(style)) {
-      wrapped = `<strong>${wrapped}</strong>`;
-    }
-    if (/font-style\s*:\s*italic/i.test(style)) {
-      wrapped = `<em>${wrapped}</em>`;
-    }
-    if (/text-decoration[^;]*underline/i.test(style)) {
-      wrapped = `<u>${wrapped}</u>`;
-    }
-    return wrapped;
-  });
+  // Unwrap styled spans (loop so nested spans are also converted cleanly)
+  const spanRe = /<span\b([^>]*)>((?:(?!<span\b)[\s\S])*?)<\/span>/gi;
+  let guard = 0;
+  while (spanRe.test(html) && guard < 12) {
+    spanRe.lastIndex = 0;
+    guard += 1;
+    html = html.replace(spanRe, (_, attrs, inner) => {
+      const styleMatch = attrs.match(/style\s*=\s*["']([^"']*)["']/i);
+      if (!styleMatch) return inner;
+      const style = styleMatch[1];
+      let wrapped = inner;
+      if (/background(?:-color)?\s*:\s*(?!transparent|none|rgba?\(\s*0\s*,\s*0\s*,\s*0\s*,\s*0\s*\)|#fff(?:fff)?\b|white\b)/i.test(style)) {
+        wrapped = `<mark>${wrapped}</mark>`;
+      }
+      if (/font-weight\s*:\s*(?:bold|[6-9]00)/i.test(style)) {
+        wrapped = `<strong>${wrapped}</strong>`;
+      }
+      if (/font-style\s*:\s*italic/i.test(style)) {
+        wrapped = `<em>${wrapped}</em>`;
+      }
+      if (/text-decoration[^;]*underline/i.test(style)) {
+        wrapped = `<u>${wrapped}</u>`;
+      }
+      return wrapped;
+    });
+  }
 
   html = html
     .replace(/<(\/?)b\b[^>]*>/gi, '<$1strong>')
@@ -497,12 +768,7 @@ export const sanitizeNoteHtml = (rawHtml) => {
     return `<${slash ? '/' : ''}${lower}>`;
   });
 
-  html = html
-    .replace(/<p>\s*(?:<br>\s*)+<\/p>/gi, '')
-    .replace(/<p>\s*(?:&nbsp;|\s)*<\/p>/gi, '')
-    .replace(/(<br>\s*){3,}/gi, '<br><br>')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
+  html = flattenNormalizedNoteHtml(html);
 
   if (!extractPlainTextFromNote(html)) {
     return '';
@@ -586,6 +852,9 @@ export const convertNoteToEditorHtml = (rawContent, options = {}) => {
 
     if (!trimmed) {
       flushList();
+      if (!smartHeadings && htmlBlocks.length > 0 && idx < lines.length - 1) {
+        htmlBlocks.push('<p><br></p>');
+      }
       prevWasBlank = true;
       continue;
     }
@@ -642,7 +911,8 @@ export const convertNoteToEditorHtml = (rawContent, options = {}) => {
       continue;
     }
 
-    htmlBlocks.push(`<p>${formatInlineMarkdownToHtml(trimmed)}</p>`);
+    const paragraphText = smartHeadings ? trimmed : rawLine.replace(/[ \t]+$/, '');
+    htmlBlocks.push(`<p>${formatInlineMarkdownToHtml(paragraphText)}</p>`);
     prevWasBlank = false;
   }
 
@@ -684,7 +954,7 @@ const parseInlineRunsFromHtml = (inlineHtml) => {
     }
 
     const cleanPart = part.replace(/<[^>]+>/g, '');
-    const text = decodeHtmlEntities(cleanPart);
+    const text = decodeHtmlEntitiesPreservingNbsp(cleanPart);
     if (text) {
       runs.push({
         text,
@@ -725,6 +995,9 @@ export const parseStructuredNoteBlocks = (rawContent) => {
     const plainText = runsToPlainText(runs);
     if (plainText) {
       blocks.push({ type: 'p', runs, plainText });
+    } else if (/<br\b/i.test(trimmed)) {
+      // A loose <br> between blocks is an intentional blank line.
+      blocks.push({ type: 'spacer' });
     }
   };
 
@@ -769,7 +1042,13 @@ export const parseStructuredNoteBlocks = (rawContent) => {
 
     const runs = parseInlineRunsFromHtml(inner);
     const plainText = runsToPlainText(runs);
-    if (!plainText) continue;
+    if (!plainText) {
+      // Blank <p><br></p> paragraphs are intentional gaps — keep them as
+      // spacers so the PDF (and any block renderer) preserves the spacing
+      // the user sees in the editor.
+      if (tag === 'p') blocks.push({ type: 'spacer' });
+      continue;
+    }
 
     if (tag === 'blockquote') {
       blocks.push({ type: 'callout', runs, plainText });
@@ -1167,6 +1446,7 @@ export const downloadConceptRoadmapPdf = async ({
     })
   );
 
+  const { jsPDF } = await import('jspdf');
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
 
   const PAGE_W = 210;
@@ -1635,6 +1915,13 @@ export const downloadConceptRoadmapPdf = async ({
       drawSubSectionPill('EDITOR NOTES', [224, 231, 255], [55, 48, 163], cardX, cardW);
 
       structuredNoteBlocks.forEach((block, bIdx) => {
+        if (block.type === 'spacer') {
+          // Intentional blank line from the editor — keep the gap in the PDF.
+          ensureSpace(4);
+          cursorY += 3.5;
+          return;
+        }
+
         if (block.type === 'hr') {
           ensureSpace(3.5);
           doc.setDrawColor(203, 213, 225);

@@ -28,26 +28,7 @@ import {
   extractPlainTextFromNote,
   sanitizeNoteHtml,
 } from '../../utils/fileUtils';
-
-const EDITOR_SURFACE_CLASSES = [
-  'w-full min-h-[280px] p-3.5 sm:p-4 bg-white border-2 border-gray-300 rounded-xl',
-  'focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 transition-all outline-none',
-  'text-sm sm:text-[15px] text-slate-700 leading-[1.58] break-words overflow-y-auto',
-  'empty:before:content-[attr(data-placeholder)] empty:before:text-gray-400 empty:before:pointer-events-none',
-  '[&_h1]:text-lg sm:[&_h1]:text-xl [&_h1]:font-extrabold [&_h1]:text-slate-900 [&_h1]:mt-2.5 [&_h1:first-child]:mt-0 [&_h1]:mb-1 [&_h1]:pb-1 [&_h1]:border-b [&_h1]:border-indigo-200 [&_h1]:leading-snug',
-  '[&_h2]:text-base sm:[&_h2]:text-[17px] [&_h2]:font-bold [&_h2]:text-slate-800 [&_h2]:mt-2 [&_h2:first-child]:mt-0 [&_h2]:mb-1 [&_h2]:pl-2.5 [&_h2]:border-l-[3px] [&_h2]:border-indigo-600 [&_h2]:leading-snug',
-  '[&_h3]:text-sm sm:[&_h3]:text-[15px] [&_h3]:font-bold [&_h3]:text-indigo-950 [&_h3]:mt-1.5 [&_h3:first-child]:mt-0 [&_h3]:mb-0.5 [&_h3]:leading-snug',
-  '[&_p]:text-sm sm:[&_p]:text-[15px] [&_p]:text-slate-700 [&_p]:my-1 [&_p]:leading-[1.58]',
-  '[&_ul]:list-disc [&_ul]:pl-5 [&_ul]:my-1 [&_ul]:space-y-0.5 [&_ul]:text-sm sm:[&_ul]:text-[15px] [&_ul]:text-slate-700',
-  '[&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:my-1 [&_ol]:space-y-0.5 [&_ol]:text-sm sm:[&_ol]:text-[15px] [&_ol]:text-slate-700',
-  '[&_li]:leading-[1.52]',
-  '[&_blockquote]:my-1.5 [&_blockquote]:pl-3 [&_blockquote]:pr-2.5 [&_blockquote]:py-1.5 [&_blockquote]:bg-amber-50 [&_blockquote]:border-l-[3px] [&_blockquote]:border-amber-500 [&_blockquote]:rounded-r-lg [&_blockquote]:text-sm [&_blockquote]:text-slate-800',
-  '[&_pre]:my-1.5 [&_pre]:p-2.5 [&_pre]:bg-slate-900 [&_pre]:text-slate-100 [&_pre]:rounded-lg [&_pre]:font-mono [&_pre]:text-xs sm:[&_pre]:text-[13px] [&_pre]:leading-relaxed [&_pre]:overflow-x-auto',
-  '[&_mark]:bg-yellow-200/90 [&_mark]:text-slate-900 [&_mark]:px-1 [&_mark]:rounded-sm',
-  '[&_code]:px-1.5 [&_code]:py-0.5 [&_code]:bg-slate-100 [&_code]:text-indigo-900 [&_code]:rounded [&_code]:font-mono [&_code]:text-[0.88em]',
-  '[&_pre_code]:bg-transparent [&_pre_code]:text-slate-100 [&_pre_code]:p-0',
-  '[&_hr]:my-2 [&_hr]:border-gray-200',
-].join(' ');
+import { EDITOR_SURFACE_CLASSES } from '../../utils/noteStyles';
 
 const EMPTY_ITEMS = [];
 const EMPTY_METADATA = {};
@@ -257,10 +238,10 @@ const SimpleNoteEditor = forwardRef(function SimpleNoteEditor({
     const textData = e.clipboardData?.getData('text/plain') || '';
 
     let cleanInsert = '';
-    if (htmlData && /<(?:h[1-6]|p|ul|ol|li|blockquote|pre|strong|b|em|i|u|mark|code)\b/i.test(htmlData)) {
+    if (htmlData && /<(?:h[1-6]|p|div|br|ul|ol|li|blockquote|pre|strong|b|em|i|u|mark|code)\b/i.test(htmlData)) {
       cleanInsert = sanitizeNoteHtml(htmlData);
     } else if (textData) {
-      cleanInsert = convertNoteToEditorHtml(textData, { smartHeadings: true });
+      cleanInsert = convertNoteToEditorHtml(textData, { smartHeadings: false });
     }
 
     if (cleanInsert) {
@@ -403,12 +384,12 @@ const SimpleNoteEditor = forwardRef(function SimpleNoteEditor({
       </div>
 
       <div
-        className={`p-3 sm:p-4 overflow-y-auto ${
-          isExpanded ? 'flex-1' : 'min-h-[360px] max-h-[560px]'
+        className={`p-3 sm:p-4 ${
+          isExpanded ? 'flex-1 overflow-y-auto' : 'min-h-[360px]'
         }`}
       >
         {activeTab === 'editor' && (
-          <div className="space-y-2.5">
+          <div className={`space-y-2.5 ${isExpanded ? 'max-w-[812px] mx-auto w-full' : ''}`}>
             <div className="flex items-center justify-between gap-1.5 p-2 bg-slate-50 rounded-xl border border-gray-200 flex-wrap">
               {editorMode === 'visual' ? (
                 <div className="flex items-center gap-1 flex-wrap">
@@ -600,7 +581,7 @@ const SimpleNoteEditor = forwardRef(function SimpleNoteEditor({
                 onKeyDown={handleVisualKeyDown}
                 data-placeholder="Write or paste your study notes here... Select any line and click H1, H2, H3, Paragraph, Bullets, or Auto-Format — how it looks here is exactly how it appears in View & PDF."
                 className={`${EDITOR_SURFACE_CLASSES} ${
-                  isExpanded ? 'min-h-[calc(100vh-270px)]' : 'max-h-[380px]'
+                  isExpanded ? 'min-h-[calc(100vh-270px)]' : ''
                 }`}
               />
             ) : (
@@ -609,8 +590,8 @@ const SimpleNoteEditor = forwardRef(function SimpleNoteEditor({
                 value={plainDraft}
                 onChange={(e) => setPlainDraft(e.target.value)}
                 disabled={saving}
-                className={`w-full p-3.5 sm:p-4 border-2 border-gray-300 rounded-xl focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 transition-all outline-none text-sm sm:text-[15px] text-slate-700 leading-[1.58] resize-y ${
-                  isExpanded ? 'min-h-[calc(100vh-270px)]' : 'min-h-[280px] max-h-[380px]'
+                className={`w-full p-3.5 sm:p-4 border-2 border-gray-300 rounded-xl focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 transition-all outline-none text-sm sm:text-[15px] text-slate-700 leading-[1.58] whitespace-pre-wrap break-words resize-y ${
+                  isExpanded ? 'min-h-[calc(100vh-270px)]' : 'min-h-[280px]'
                 }`}
                 placeholder="Write or paste plain text here... Click 'Visual View' or 'Auto-Format' anytime to preview structured headings & paragraphs."
               />

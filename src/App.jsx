@@ -145,25 +145,27 @@ import './App.css';
 // }
 
 // export default App; 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, lazy, Suspense } from 'react';
 import { AnimatePresence, motion, MotionConfig, useReducedMotion } from 'framer-motion';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import ErrorBoundary from './components/Common/ErrorBoundary';
 import Header from './components/Layout/Header';
 import WorkspaceSidebar from './components/Layout/WorkspaceSidebar';
-import WorkspaceAnalytics from './components/Notes/WorkspaceAnalytics';
 import { WorkspaceProvider } from './context/WorkspaceContext';
 import { useWorkspace } from './context/useWorkspace';
-import WorkspaceHub from './components/Notes/WorkspaceHub';
-import StudyWorkspace from './components/Study/StudyWorkspace';
 import Breadcrumb from './components/Layout/Breadcrumb';
 import SubjectsView from './components/Notes/SubjectsView';
-import TopicsView from './components/Notes/TopicsView';
 import Login from './components/Auth/Login';
-import Signup from './components/Auth/Signup';
 import Loading from './components/Common/Loading';
 import './App.css';
+
+const TopicsView = lazy(() => import('./components/Notes/TopicsView'));
+const WorkspaceHub = lazy(() => import('./components/Notes/WorkspaceHub'));
+const StudyWorkspace = lazy(() => import('./components/Study/StudyWorkspace'));
+const WorkspaceAnalytics = lazy(() => import('./components/Notes/WorkspaceAnalytics'));
+const WorkspaceIntegrity = lazy(() => import('./components/Notes/WorkspaceIntegrity'));
+const Signup = lazy(() => import('./components/Auth/Signup'));
 
 function AppContent() {
   const { currentUser } = useAuth();
@@ -266,11 +268,13 @@ function AppContent() {
   if (!currentUser) {
     return (
       <ErrorBoundary>
-        {showLogin ? (
-          <Login onToggle={() => setShowLogin(false)} />
-        ) : (
-          <Signup onToggle={() => setShowLogin(true)} />
-        )}
+        <Suspense fallback={<Loading message="Loading..." />}>
+          {showLogin ? (
+            <Login onToggle={() => setShowLogin(false)} />
+          ) : (
+            <Signup onToggle={() => setShowLogin(true)} />
+          )}
+        </Suspense>
       </ErrorBoundary>
     );
   }
@@ -291,27 +295,29 @@ function AppContent() {
           )}
 
           <ErrorBoundary>
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.div
-                key={workspaceView === 'home' ? (selectedSubject ? `subject:${selectedSubject.id}` : 'subjects') : workspaceView}
-                initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-                transition={{ duration: prefersReducedMotion ? 0 : 0.16, ease: 'easeInOut' }}
-              >
-                {workspaceView === 'integrity' ? (
-                  <WorkspaceIntegrity onBack={handleBack} />
-                ) : workspaceView === 'analytics' ? (
-                  <WorkspaceAnalytics data={workspaceData} loading={workspaceLoading} error={workspaceError} onBack={handleBack} />
-                ) : ['planner', 'flashcards', 'offline'].includes(workspaceView) ? (
-                  <StudyWorkspace key={workspaceView} view={workspaceView} onNavigate={handleWorkspaceNavigate} onBack={handleBack} />
-                ) : workspaceView !== 'home' ? (
-                  <WorkspaceHub key={workspaceView} view={workspaceView} onNavigate={handleWorkspaceNavigate} onBack={handleBack} />
-                ) : !selectedSubject ? (
-                  <SubjectsView onSelectSubject={handleSelectSubject} />
-                ) : (
-                  <TopicsView key={selectedSubject.id} subject={selectedSubject} onBack={handleBack} navigationTarget={navigationTarget} />
-                )}
-              </motion.div>
-            </AnimatePresence>
+            <Suspense fallback={<Loading message="Loading workspace..." />}>
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div
+                  key={workspaceView === 'home' ? (selectedSubject ? `subject:${selectedSubject.id}` : 'subjects') : workspaceView}
+                  initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+                  transition={{ duration: prefersReducedMotion ? 0 : 0.16, ease: 'easeInOut' }}
+                >
+                  {workspaceView === 'integrity' ? (
+                    <WorkspaceIntegrity onBack={handleBack} />
+                  ) : workspaceView === 'analytics' ? (
+                    <WorkspaceAnalytics data={workspaceData} loading={workspaceLoading} error={workspaceError} onBack={handleBack} />
+                  ) : ['planner', 'flashcards', 'offline'].includes(workspaceView) ? (
+                    <StudyWorkspace key={workspaceView} view={workspaceView} onNavigate={handleWorkspaceNavigate} onBack={handleBack} />
+                  ) : workspaceView !== 'home' ? (
+                    <WorkspaceHub key={workspaceView} view={workspaceView} onNavigate={handleWorkspaceNavigate} onBack={handleBack} />
+                  ) : !selectedSubject ? (
+                    <SubjectsView onSelectSubject={handleSelectSubject} />
+                  ) : (
+                    <TopicsView key={selectedSubject.id} subject={selectedSubject} onBack={handleBack} navigationTarget={navigationTarget} />
+                  )}
+                </motion.div>
+              </AnimatePresence>
+            </Suspense>
           </ErrorBoundary>
         </main>
       </div>

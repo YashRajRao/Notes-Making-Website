@@ -615,7 +615,9 @@ const logOperation = (operation, status, details = {}) => {
     timestamp: new Date().toISOString(),
     ...details
   };
-  console.log(`[SubjectsView] ${operation}:`, log);
+  if (import.meta.env.DEV) {
+    console.log(`[SubjectsView] ${operation}:`, log);
+  }
   return log;
 };
 
@@ -1142,7 +1144,7 @@ const SubjectsView = ({ onSelectSubject }) => {
         </div>
 
         <div className="grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap">
-          <SortSelect />
+          <SortSelect disabled={isSubmitting || isDeleting} />
           <PremiumFilterDropdown
             value={filter}
             onChange={setFilter}

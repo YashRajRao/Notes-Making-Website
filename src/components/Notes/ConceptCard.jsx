@@ -31,13 +31,40 @@ const ConceptCard = ({
   onView,
   registerConcept,
   activeConceptId,
-  allConcepts = [],
+  allConcepts = null,
   disabled = false,
 }) => {
   const { data, sort, recordRecent, toggleBookmark, pendingBookmarks } = useWorkspace();
   const [isExpanded, setIsExpanded] = useState(false);
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
-  const { concepts: rawChildren, loading: childLoading } = useConcepts(concept.id, 'concept');
+
+  const hasSharedPool = Array.isArray(allConcepts);
+  const needsFallbackListener = useMemo(() => {
+    if (!hasSharedPool) return true;
+    if (!Array.isArray(data?.concepts)) return false;
+    const pooledIds = new Set(allConcepts.map((item) => item.id));
+    return data.concepts.some(
+      (item) => item.parentType === 'concept' && item.parentId === concept.id && !pooledIds.has(item.id)
+    );
+  }, [hasSharedPool, allConcepts, data?.concepts, concept.id]);
+
+  const { concepts: fetchedChildren, loading: fetchedChildLoading } = useConcepts(
+    needsFallbackListener ? concept.id : null,
+    'concept'
+  );
+
+  const rawChildren = useMemo(() => {
+    if (!hasSharedPool) return fetchedChildren;
+    const pooledChildren = allConcepts.filter(
+      (item) => item.parentType === 'concept' && item.parentId === concept.id
+    );
+    if (!needsFallbackListener || fetchedChildren.length === 0) return pooledChildren;
+    const merged = new Map(pooledChildren.map((item) => [item.id, item]));
+    fetchedChildren.forEach((item) => merged.set(item.id, item));
+    return Array.from(merged.values());
+  }, [hasSharedPool, allConcepts, concept.id, needsFallbackListener, fetchedChildren]);
+
+  const childLoading = needsFallbackListener ? fetchedChildLoading : false;
   const childConcepts = useMemo(() => sortWorkspaceItems(rawChildren, sort), [rawChildren, sort]);
   const bookmark = data.concepts?.find((item) => item.id === concept.id)?.isBookmarked ?? concept.isBookmarked ?? false;
 
@@ -50,7 +77,7 @@ const ConceptCard = ({
     setIsDownloadingPdf(true);
     const toastId = toast.loading('Generating Concept Roadmap PDF...');
     try {
-      const mergedPool = [...allConcepts, ...childConcepts];
+      const mergedPool = [...(allConcepts || []), ...childConcepts];
       const result = await downloadConceptRoadmapPdf({
         subject,
         topic,
@@ -71,7 +98,7 @@ const ConceptCard = ({
   };
 
   useEffect(() => {
-    if (!activeConceptId || activeConceptId === concept.id || allConcepts.length === 0) {
+    if (!activeConceptId || activeConceptId === concept.id || !allConcepts || allConcepts.length === 0) {
       return;
     }
 

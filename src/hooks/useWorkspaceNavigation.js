@@ -21,16 +21,35 @@ export function useWorkspaceNavigation(userId) {
       { includeMetadataChanges: true },
       (snapshot) => {
         if (!active) return;
-        const items = snapshot.docs.map((document) => {
-          const data = document.data();
-          return { id: document.id, ...Object.fromEntries(keys.map((key) => [key, data[key]])) };
+        const nextSynced = !snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites;
+        const hasDocChanges =
+          typeof snapshot.docChanges !== 'function' || snapshot.docChanges().length > 0;
+
+        setState((previous) => {
+          if (previous?.userId !== userId) return previous;
+          const canReuseItems = !hasDocChanges && Array.isArray(previous.data[name]);
+          if (
+            canReuseItems &&
+            previous.synced[name] === nextSynced &&
+            previous.errors[name] === null
+          ) {
+            return previous;
+          }
+
+          const items = canReuseItems
+            ? previous.data[name]
+            : snapshot.docs.map((document) => {
+                const data = document.data();
+                return { id: document.id, ...Object.fromEntries(keys.map((key) => [key, data[key]])) };
+              });
+
+          return {
+            ...previous,
+            data: canReuseItems ? previous.data : { ...previous.data, [name]: items },
+            synced: { ...previous.synced, [name]: nextSynced },
+            errors: { ...previous.errors, [name]: null },
+          };
         });
-        setState((previous) => previous?.userId === userId ? {
-          ...previous,
-          data: { ...previous.data, [name]: items },
-          synced: { ...previous.synced, [name]: !snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites },
-          errors: { ...previous.errors, [name]: null },
-        } : previous);
       },
       (error) => {
         console.error(`Unable to load workspace ${name}`, error);

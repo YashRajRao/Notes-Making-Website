@@ -181,7 +181,7 @@ const TopicCard = ({
   onViewConcept,
   disabled = false,
 }) => {
-  const { sort, recordRecent } = useWorkspace();
+  const { data: workspaceData, sort, recordRecent } = useWorkspace();
   const [isExpanded, setIsExpanded] = useState(false);
   const cardRef = useRef(null);
   const pendingConcept = useRef(null);
@@ -190,8 +190,45 @@ const TopicCard = ({
   const [activeConceptId, setActiveConceptId] = useState(null);
   const [isMobile, setIsMobile] = useState(false);
 
-  const { concepts: rawConcepts, loading: conceptsLoading } = useConcepts(topic.id, 'topic', true);
+  const hasWorkspaceConcepts = Array.isArray(workspaceData?.concepts);
+  const shouldSubscribeConcepts = isExpanded || Boolean(navigationTarget) || !hasWorkspaceConcepts;
+
+  const { concepts: rawConcepts, loading: conceptsLoading } = useConcepts(
+    shouldSubscribeConcepts ? topic.id : null,
+    'topic',
+    true
+  );
   const concepts = useMemo(() => sortWorkspaceItems(rawConcepts, sort), [rawConcepts, sort]);
+
+  const collapsedConceptCount = useMemo(() => {
+    if (!hasWorkspaceConcepts) return 0;
+    const allMeta = workspaceData.concepts;
+    const byId = new Map(allMeta.map((item) => [item.id, item]));
+    let count = 0;
+    for (let i = 0; i < allMeta.length; i++) {
+      const item = allMeta[i];
+      if (item.topicId === topic.id || (item.parentType === 'topic' && item.parentId === topic.id)) {
+        count += 1;
+        continue;
+      }
+      if (!item.topicId && item.parentType === 'concept') {
+        const visited = new Set([item.id]);
+        let cursor = byId.get(item.parentId);
+        while (cursor && !visited.has(cursor.id)) {
+          if (cursor.topicId === topic.id || (cursor.parentType === 'topic' && cursor.parentId === topic.id)) {
+            count += 1;
+            break;
+          }
+          visited.add(cursor.id);
+          cursor = cursor.parentType === 'concept' ? byId.get(cursor.parentId) : null;
+        }
+      }
+    }
+    return count;
+  }, [hasWorkspaceConcepts, workspaceData?.concepts, topic.id]);
+
+  const displayedConceptCount =
+    shouldSubscribeConcepts && !conceptsLoading ? concepts.length : collapsedConceptCount;
   const { registerConcept, scrollToConcept } = useConceptNavigation(activeConceptId);
 
   useEffect(() => {
@@ -342,7 +379,7 @@ const TopicCard = ({
             <span className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-slate-50 text-slate-600 rounded-md text-xs font-medium border border-slate-200/80 tabular-nums">
               <FiLayers className="text-slate-400" size={12} />
               <span>
-                {concepts.length} Concept{concepts.length !== 1 ? 's' : ''}
+                {displayedConceptCount} Concept{displayedConceptCount !== 1 ? 's' : ''}
               </span>
             </span>
           </div>
