@@ -316,40 +316,6 @@ const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
                 <span className="text-xs font-bold uppercase tracking-wider text-indigo-700">
                   Study Notes
                 </span>
-                <div className="flex flex-wrap items-start gap-2">
-                  <div className="inline-flex items-center bg-gray-100 rounded-lg p-0.5 border border-gray-200">
-                    {[
-                      { id: 'sm', label: 'A-' },
-                      { id: 'md', label: 'A' },
-                      { id: 'lg', label: 'A+' },
-                    ].map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => setReaderSize(opt.id)}
-                        className={`px-2 py-0.5 rounded-md text-xs font-bold transition-colors ${
-                          readerSize === opt.id
-                            ? 'bg-white text-gray-900 shadow-xs'
-                            : 'text-gray-500 hover:text-gray-900'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="flex flex-col items-stretch gap-1.5">
-                    <button
-                      type="button"
-                      onClick={handleCopyNotes}
-                      title="Copy all notes"
-                      className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-gray-700 transition-colors hover:bg-gray-50 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
-                    >
-                      {copied ? <FiCheck size={14} aria-hidden="true" /> : <FiCopy size={14} aria-hidden="true" />}
-                      <span aria-live="polite">{copied ? 'Copied!' : 'Copy all'}</span>
-                    </button>
-                    <JumpToBottomButton scrollRef={scrollRef} targetRef={bottomRef} />
-                  </div>
-                </div>
               </div>
               <div className="text-slate-700">
                 {renderFormattedNotes(concept.content.content, readerSize)}
@@ -533,6 +499,48 @@ const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
                   );
                 })}
               </div>
+            </div>
+          )}
+          {hasContent && (
+            <div className="flex shrink-0 justify-end border-t border-slate-100 bg-white px-4 py-2 sm:px-5">
+              {activeTab === 'notes' ? (
+                  <div className="flex flex-wrap items-start gap-2">
+                    <div className="inline-flex items-center bg-gray-100 rounded-lg p-0.5 border border-gray-200">
+                      {[
+                        { id: 'sm', label: 'A-' },
+                        { id: 'md', label: 'A' },
+                        { id: 'lg', label: 'A+' },
+                      ].map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setReaderSize(opt.id)}
+                          className={`px-2 py-0.5 rounded-md text-xs font-bold transition-colors ${
+                            readerSize === opt.id
+                              ? 'bg-white text-gray-900 shadow-xs'
+                              : 'text-gray-500 hover:text-gray-900'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex flex-col items-stretch gap-1.5">
+                      <button
+                        type="button"
+                        onClick={handleCopyNotes}
+                        title="Copy all notes"
+                        className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-gray-700 transition-colors hover:bg-gray-50 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
+                      >
+                        {copied ? <FiCheck size={14} aria-hidden="true" /> : <FiCopy size={14} aria-hidden="true" />}
+                        <span aria-live="polite">{copied ? 'Copied!' : 'Copy all'}</span>
+                      </button>
+                      <JumpToBottomButton scrollRef={scrollRef} targetRef={bottomRef} />
+                    </div>
+                  </div>
+              ) : (
+                <JumpToBottomButton scrollRef={scrollRef} targetRef={bottomRef} />
+              )}
             </div>
           )}
         </div>

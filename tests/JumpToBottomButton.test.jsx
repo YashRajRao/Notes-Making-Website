@@ -22,3 +22,13 @@ it('safely ignores clicks when the scroll surface is not mounted', () => {
   render(<JumpToBottomButton scrollRef={{ current: null }} targetRef={{ current: null }} />);
   fireEvent.click(screen.getByRole('button', { name: 'Jump to bottom' }));
 });
+
+it('uses a touch-sized icon with an accessible name and tooltip, not visible text', () => {
+  render(<JumpToBottomButton scrollRef={{ current: null }} targetRef={{ current: null }} />);
+  const button = screen.getByRole('button', { name: 'Jump to bottom' });
+  expect(button.textContent).toBe('');
+  expect(button.getAttribute('title')).toBe('Jump to bottom');
+  expect(button.querySelector('svg')).toBeTruthy();
+  expect(button.className).toContain('h-11');
+  expect(button.className).toContain('w-11');
+});

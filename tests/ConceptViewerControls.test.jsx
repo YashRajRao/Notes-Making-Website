@@ -84,3 +84,11 @@ it('places the jump shortcut below Copy all and reaches the end without closing'
   expect(document.activeElement.getAttribute('aria-label')).toBe('End of concept content');
   expect(onClose).not.toHaveBeenCalled();
 });
+
+it('keeps the jump icon outside scrolling content and available on attachment-only concepts', () => {
+  const { container } = render(<ConceptViewer concept={{ id: 'images-only', title: 'Images', content: { images: [{ url: 'https://example.com/image.png', caption: 'Example' }] } }} isOpen onClose={vi.fn()} />);
+  const jump = screen.getByRole('button', { name: 'Jump to bottom' });
+  expect(container.querySelector('.overflow-y-auto').contains(jump)).toBe(false);
+  expect(jump.textContent).toBe('');
+  expect(screen.queryByRole('button', { name: 'Copy all' })).toBeNull();
+});
