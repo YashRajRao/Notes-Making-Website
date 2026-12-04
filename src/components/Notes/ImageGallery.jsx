@@ -294,7 +294,7 @@
 // };
 
 // export default ImageGallery; 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useId } from 'react';
 import { useDropzone } from 'react-dropzone';
 import { FiImage, FiX, FiZoomIn, FiTrash2, FiLink } from 'react-icons/fi';
 import { useUpload } from '../../hooks/useUpload';
@@ -311,6 +311,7 @@ const ImageGallery = ({ images = [], onImagesChange, onUploadChange, onDraftChan
   const [selectedImage, setSelectedImage] = useState(null);
   const [showUrlInput, setShowUrlInput] = useState(false);
   const [imageUrl, setImageUrl] = useState('');
+  const urlInputId = useId();
 
   useEffect(() => {
     setLocalImages(images);
@@ -465,7 +466,7 @@ const ImageGallery = ({ images = [], onImagesChange, onUploadChange, onDraftChan
   return (
     <div className="space-y-4 sm:space-y-6" onPaste={handlePaste}>
       {/* Upload Controls */}
-      <div className="flex flex-col sm:flex-row gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-start gap-3">
         <div {...getRootProps()} className="flex-1">
           <input {...getInputProps()} />
           <div
@@ -515,10 +516,16 @@ const ImageGallery = ({ images = [], onImagesChange, onUploadChange, onDraftChan
             e.stopPropagation();
             setShowUrlInput(!showUrlInput);
           }}
-          className="sm:w-auto px-6 py-3 bg-gray-900 text-white rounded-xl hover:bg-black transition-all duration-200 flex items-center justify-center gap-2 font-medium active:scale-95"
+          className={`inline-flex shrink-0 self-start items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-500 focus-visible:ring-offset-2 ${
+            showUrlInput
+              ? 'border-gray-900 bg-gray-900 text-white hover:bg-black'
+              : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:bg-gray-50'
+          }`}
+          aria-expanded={showUrlInput}
+          aria-controls={urlInputId}
           title="Add by URL"
         >
-          <FiLink size={18} />
+          <FiLink size={16} aria-hidden="true" />
           <span>Add URL</span>
         </button>
       </div>
@@ -530,16 +537,18 @@ const ImageGallery = ({ images = [], onImagesChange, onUploadChange, onDraftChan
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
-            className="flex flex-col sm:flex-row gap-2"
+            id={urlInputId}
+            className="flex flex-col sm:flex-row gap-2 rounded-xl border border-gray-200 bg-gray-50 p-3"
           >
             <input
               type="url"
+              aria-label="Image URL"
               value={imageUrl}
               onClick={(e) => e.stopPropagation()}
               onChange={(e) => setImageUrl(e.target.value)}
               placeholder="Enter image URL..."
-              className="flex-1 px-4 py-3 border-2 border-gray-300 rounded-xl focus:border-gray-900 focus:ring-4 focus:ring-gray-100 transition-all outline-none"
-              onKeyPress={(e) => {
+              className="min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm outline-none transition-colors focus:border-gray-900 focus:ring-2 focus:ring-gray-200"
+              onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   e.preventDefault();
                   addImageByUrl();
@@ -553,7 +562,7 @@ const ImageGallery = ({ images = [], onImagesChange, onUploadChange, onDraftChan
                   e.stopPropagation();
                   addImageByUrl();
                 }}
-                className="flex-1 sm:flex-none px-6 py-3 bg-gray-900 text-white rounded-xl hover:bg-black transition-all duration-200 font-medium active:scale-95"
+                className="flex-1 sm:flex-none rounded-lg bg-gray-900 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-500 focus-visible:ring-offset-2"
               >
                 Add
               </button>
@@ -564,7 +573,7 @@ const ImageGallery = ({ images = [], onImagesChange, onUploadChange, onDraftChan
                   setShowUrlInput(false);
                   setImageUrl('');
                 }}
-                className="flex-1 sm:flex-none px-6 py-3 bg-gray-200 text-gray-700 rounded-xl hover:bg-gray-300 transition-all duration-200 font-medium active:scale-95"
+                className="flex-1 sm:flex-none rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-500 focus-visible:ring-offset-2"
               >
                 Cancel
               </button>

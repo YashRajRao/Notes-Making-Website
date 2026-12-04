@@ -1,7 +1,8 @@
 
-import { FiX, FiEdit2, FiClock, FiCalendar, FiFileText, FiImage, FiFile, FiCode, FiLink, FiInbox } from 'react-icons/fi';
+import { FiX, FiEdit2, FiClock, FiCalendar, FiFileText, FiImage, FiFile, FiCode, FiLink, FiInbox, FiCopy, FiCheck } from 'react-icons/fi';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useState, useMemo, useEffect } from 'react';
+import toast from 'react-hot-toast';
 import ImageDisplay from './ImageDisplay';
 import FilesList from './FilesList';
 import LinksDisplay from './LinksDisplay';
@@ -196,6 +197,29 @@ const renderFormattedNotes = (rawText, sizeKey = 'md') => {
 const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
   const [activeTab, setActiveTab] = useState(null);
   const [readerSize, setReaderSize] = useState('md');
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    setCopied(false);
+  }, [concept, isOpen]);
+
+  useEffect(() => {
+    if (!copied) return;
+    const timeout = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(timeout);
+  }, [copied]);
+
+  const handleCopyNotes = async () => {
+    try {
+      // Copy the full saved note, not just the visible portion of the reader.
+      await navigator.clipboard.writeText(extractPlainTextFromNote(concept.content.content));
+      setCopied(true);
+      toast.success('All notes copied to clipboard!');
+    } catch {
+      setCopied(false);
+      toast.error('Unable to copy notes. Please allow clipboard access and try again.');
+    }
+  };
 
   // Memoize available tabs
   const availableTabs = useMemo(() => {
@@ -285,29 +309,40 @@ const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
             className="w-full"
           >
             <div className="bg-white rounded-xl p-4 sm:p-5 border border-gray-200 shadow-xs">
-              <div className="flex items-center justify-between gap-2 pb-2.5 mb-3 border-b border-gray-100">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-3 border-b border-gray-100">
                 <span className="text-xs font-bold uppercase tracking-wider text-indigo-700">
                   Study Notes
                 </span>
-                <div className="inline-flex items-center bg-gray-100 rounded-lg p-0.5 border border-gray-200">
-                  {[
-                    { id: 'sm', label: 'A-' },
-                    { id: 'md', label: 'A' },
-                    { id: 'lg', label: 'A+' },
-                  ].map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setReaderSize(opt.id)}
-                      className={`px-2 py-0.5 rounded-md text-xs font-bold transition-colors ${
-                        readerSize === opt.id
-                          ? 'bg-white text-gray-900 shadow-xs'
-                          : 'text-gray-500 hover:text-gray-900'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="inline-flex items-center bg-gray-100 rounded-lg p-0.5 border border-gray-200">
+                    {[
+                      { id: 'sm', label: 'A-' },
+                      { id: 'md', label: 'A' },
+                      { id: 'lg', label: 'A+' },
+                    ].map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setReaderSize(opt.id)}
+                        className={`px-2 py-0.5 rounded-md text-xs font-bold transition-colors ${
+                          readerSize === opt.id
+                            ? 'bg-white text-gray-900 shadow-xs'
+                            : 'text-gray-500 hover:text-gray-900'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleCopyNotes}
+                    title="Copy all notes"
+                    className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-gray-700 transition-colors hover:bg-gray-50 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
+                  >
+                    {copied ? <FiCheck size={14} aria-hidden="true" /> : <FiCopy size={14} aria-hidden="true" />}
+                    <span aria-live="polite">{copied ? 'Copied!' : 'Copy all'}</span>
+                  </button>
                 </div>
               </div>
               <div className="text-slate-700">
