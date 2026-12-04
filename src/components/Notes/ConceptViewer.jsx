@@ -1,12 +1,31 @@
-
-import { FiX, FiEdit2, FiClock, FiCalendar, FiFileText, FiImage, FiFile, FiCode, FiLink, FiInbox } from 'react-icons/fi';
+import {
+  FiX,
+  FiEdit2,
+  FiClock,
+  FiCalendar,
+  FiFileText,
+  FiImage,
+  FiFile,
+  FiCode,
+  FiLink,
+  FiInbox,
+  FiCopy,
+  FiCheck,
+} from 'react-icons/fi';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useState, useMemo, useEffect, lazy, Suspense } from 'react';
+import toast from 'react-hot-toast';
 import ImageDisplay from './ImageDisplay';
 import FilesList from './FilesList';
 import LinksDisplay from './LinksDisplay';
-import { extractPlainTextFromNote, parseStructuredNoteBlocks } from '../../utils/fileUtils';
-import { getNoteTypographyClasses, NOTE_READER_SURFACE_CLASSES } from '../../utils/noteStyles';
+import {
+  extractPlainTextFromNote,
+  parseStructuredNoteBlocks,
+} from '../../utils/fileUtils';
+import {
+  getNoteTypographyClasses,
+  NOTE_READER_SURFACE_CLASSES,
+} from '../../utils/noteStyles';
 
 const CodeSnippetsDisplay = lazy(() => import('./CodeSnippetsDisplay'));
 
@@ -14,11 +33,12 @@ const formatConceptDate = (timestamp) => {
   if (!timestamp) return null;
 
   try {
-    const date = typeof timestamp?.toDate === 'function'
-      ? timestamp.toDate()
-      : typeof timestamp?.seconds === 'number'
-      ? new Date(timestamp.seconds * 1000)
-      : new Date(timestamp);
+    const date =
+      typeof timestamp?.toDate === 'function'
+        ? timestamp.toDate()
+        : typeof timestamp?.seconds === 'number'
+          ? new Date(timestamp.seconds * 1000)
+          : new Date(timestamp);
 
     if (Number.isNaN(date.getTime())) {
       return null;
@@ -51,12 +71,15 @@ const renderInlineRuns = (runs) => {
     if (run.bold) {
       node = <strong>{node}</strong>;
     }
+
     if (run.italic) {
       node = <em>{node}</em>;
     }
+
     if (run.underline) {
       node = <u>{node}</u>;
     }
+
     if (run.highlight) {
       node = <mark>{node}</mark>;
     }
@@ -67,6 +90,7 @@ const renderInlineRuns = (runs) => {
 
 const renderFormattedNotes = (rawText) => {
   const blocks = parseStructuredNoteBlocks(rawText);
+
   if (blocks.length === 0) return null;
 
   return blocks.map((block, index) => {
@@ -123,7 +147,11 @@ const renderFormattedNotes = (rawText) => {
     }
 
     if (block.type === 'callout') {
-      return <blockquote key={index}>{renderInlineRuns(block.runs)}</blockquote>;
+      return (
+        <blockquote key={index}>
+          {renderInlineRuns(block.runs)}
+        </blockquote>
+      );
     }
 
     return <p key={index}>{renderInlineRuns(block.runs)}</p>;
@@ -133,8 +161,41 @@ const renderFormattedNotes = (rawText) => {
 const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
   const [activeTab, setActiveTab] = useState(null);
   const [readerSize, setReaderSize] = useState('md');
+  const [copied, setCopied] = useState(false);
 
-  // Memoize available tabs
+  useEffect(() => {
+    setCopied(false);
+  }, [concept, isOpen]);
+
+  useEffect(() => {
+    if (!copied) return;
+
+    const timeout = setTimeout(() => {
+      setCopied(false);
+    }, 2000);
+
+    return () => clearTimeout(timeout);
+  }, [copied]);
+
+  const handleCopyNotes = async () => {
+    try {
+      // Copy the complete saved note, including content outside the viewport.
+      const noteText = extractPlainTextFromNote(
+        concept?.content?.content
+      );
+
+      await navigator.clipboard.writeText(noteText);
+
+      setCopied(true);
+      toast.success('All notes copied to clipboard!');
+    } catch {
+      setCopied(false);
+      toast.error(
+        'Unable to copy notes. Please allow clipboard access and try again.'
+      );
+    }
+  };
+
   const availableTabs = useMemo(() => {
     if (!concept?.content) return [];
 
@@ -144,7 +205,9 @@ const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
         Icon: FiFileText,
         label: 'Notes',
         shortLabel: 'Notes',
-        hasContent: Boolean(extractPlainTextFromNote(concept.content.content)),
+        hasContent: Boolean(
+          extractPlainTextFromNote(concept.content.content)
+        ),
         count: null,
       },
       {
@@ -181,19 +244,22 @@ const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
       },
     ];
 
-    return tabs.filter(tab => tab.hasContent);
+    return tabs.filter((tab) => tab.hasContent);
   }, [concept]);
 
-  // Set default active tab
   useEffect(() => {
     if (availableTabs.length === 0) {
       if (activeTab !== null) {
         setActiveTab(null);
       }
+
       return;
     }
 
-    if (!activeTab || !availableTabs.some((tab) => tab.id === activeTab)) {
+    if (
+      !activeTab ||
+      !availableTabs.some((tab) => tab.id === activeTab)
+    ) {
       setActiveTab(availableTabs[0].id);
     }
   }, [availableTabs, activeTab]);
@@ -203,10 +269,11 @@ const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
   const hasContent = availableTabs.length > 0;
   const createdDate = formatConceptDate(concept.createdAt);
   const updatedDate = formatConceptDate(
-    concept.updatedAt || concept.lastModified || concept.content?.metadata?.lastModified
+    concept.updatedAt ||
+      concept.lastModified ||
+      concept.content?.metadata?.lastModified
   );
 
-  // Render tab content
   const renderTabContent = () => {
     if (!concept.content) return null;
 
@@ -222,32 +289,56 @@ const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
             className="w-full"
           >
             <div className="bg-white rounded-xl p-3 sm:p-4 border border-slate-200 shadow-xs">
-              <div className="flex items-center justify-between gap-2 px-1 pb-2.5 mb-2 border-b border-gray-100">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-1 pb-2.5 mb-2 border-b border-gray-100">
                 <span className="text-xs font-bold uppercase tracking-wider text-indigo-700">
                   Study Notes
                 </span>
-                <div className="inline-flex items-center bg-gray-100 rounded-lg p-0.5 border border-gray-200">
-                  {[
-                    { id: 'sm', label: 'A-' },
-                    { id: 'md', label: 'A' },
-                    { id: 'lg', label: 'A+' },
-                  ].map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setReaderSize(opt.id)}
-                      className={`px-2 py-0.5 rounded-md text-xs font-bold transition-colors ${
-                        readerSize === opt.id
-                          ? 'bg-white text-gray-900 shadow-xs'
-                          : 'text-gray-500 hover:text-gray-900'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="inline-flex items-center bg-gray-100 rounded-lg p-0.5 border border-gray-200">
+                    {[
+                      { id: 'sm', label: 'A-' },
+                      { id: 'md', label: 'A' },
+                      { id: 'lg', label: 'A+' },
+                    ].map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setReaderSize(opt.id)}
+                        aria-pressed={readerSize === opt.id}
+                        className={`px-2 py-0.5 rounded-md text-xs font-bold transition-colors ${
+                          readerSize === opt.id
+                            ? 'bg-white text-gray-900 shadow-xs'
+                            : 'text-gray-500 hover:text-gray-900'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleCopyNotes}
+                    title="Copy all notes"
+                    className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-gray-700 transition-colors hover:bg-gray-50 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
+                  >
+                    {copied ? (
+                      <FiCheck size={14} aria-hidden="true" />
+                    ) : (
+                      <FiCopy size={14} aria-hidden="true" />
+                    )}
+
+                    <span aria-live="polite">
+                      {copied ? 'Copied!' : 'Copy'}
+                    </span>
+                  </button>
                 </div>
               </div>
-              <div className={`${NOTE_READER_SURFACE_CLASSES} ${getNoteTypographyClasses(readerSize)}`}>
+
+              <div
+                className={`${NOTE_READER_SURFACE_CLASSES} ${getNoteTypographyClasses(readerSize)}`}
+              >
                 {renderFormattedNotes(concept.content.content)}
               </div>
             </div>
@@ -292,8 +383,16 @@ const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
             transition={{ duration: 0.2, ease: 'easeInOut' }}
             className="w-full"
           >
-            <Suspense fallback={<div className="py-8 text-center text-xs text-slate-500">Loading code snippets...</div>}>
-              <CodeSnippetsDisplay codeSnippets={concept.content.codeSnippets} />
+            <Suspense
+              fallback={
+                <div className="py-8 text-center text-xs text-slate-500">
+                  Loading code snippets...
+                </div>
+              }
+            >
+              <CodeSnippetsDisplay
+                codeSnippets={concept.content.codeSnippets}
+              />
             </Suspense>
           </motion.div>
         );
@@ -339,6 +438,7 @@ const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
               <h2 className="text-base sm:text-xl font-semibold text-slate-900 tracking-tight mb-1 leading-snug break-words">
                 {concept.title}
               </h2>
+
               {concept.description && (
                 <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
                   {concept.description}
@@ -350,14 +450,19 @@ const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
                   {createdDate && (
                     <span className="inline-flex items-center gap-1">
                       <FiCalendar size={12} />
-                      <span className="hidden xs:inline">Created </span>
+                      <span className="hidden xs:inline">
+                        Created{' '}
+                      </span>
                       {createdDate}
                     </span>
                   )}
+
                   {updatedDate && (
                     <span className="inline-flex items-center gap-1">
                       <FiClock size={12} />
-                      <span className="hidden xs:inline">Updated </span>
+                      <span className="hidden xs:inline">
+                        Updated{' '}
+                      </span>
                       {updatedDate}
                     </span>
                   )}
@@ -368,6 +473,7 @@ const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
             <div className="flex items-center gap-1.5 absolute top-4 right-4 sm:static">
               {onEdit && (
                 <button
+                  type="button"
                   onClick={() => {
                     onClose();
                     onEdit(concept);
@@ -378,7 +484,9 @@ const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
                   <FiEdit2 size={15} />
                 </button>
               )}
+
               <button
+                type="button"
                 onClick={onClose}
                 className="w-10 h-10 flex items-center justify-center text-slate-400 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
                 title="Close"
@@ -393,9 +501,11 @@ const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
               <div className="flex gap-1 min-w-max sm:min-w-0">
                 {availableTabs.map((tab) => {
                   const TabIcon = tab.Icon;
+
                   return (
                     <button
                       key={tab.id}
+                      type="button"
                       onClick={() => setActiveTab(tab.id)}
                       className={`relative px-3 sm:px-4 py-2.5 font-medium text-xs sm:text-sm transition-colors whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
                         activeTab === tab.id
@@ -405,9 +515,15 @@ const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
                     >
                       <TabIcon
                         size={14}
-                        className={activeTab === tab.id ? 'text-slate-900' : 'text-slate-400'}
+                        className={
+                          activeTab === tab.id
+                            ? 'text-slate-900'
+                            : 'text-slate-400'
+                        }
                       />
+
                       <span>{tab.shortLabel}</span>
+
                       {tab.count !== null && tab.count > 0 && (
                         <span
                           className={`inline-flex items-center justify-center min-w-[18px] h-4 px-1.5 rounded text-[10px] font-semibold tabular-nums ${
@@ -424,7 +540,11 @@ const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
                         <motion.div
                           layoutId="activeTab"
                           className="absolute bottom-0 left-0 right-0 h-0.5 bg-slate-900"
-                          transition={{ type: 'spring', bounce: 0.15, duration: 0.4 }}
+                          transition={{
+                            type: 'spring',
+                            bounce: 0.15,
+                            duration: 0.4,
+                          }}
                         />
                       )}
                     </button>
@@ -442,14 +562,19 @@ const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
                 <div className="w-12 h-12 mx-auto mb-3.5 rounded-xl bg-white border border-slate-200 flex items-center justify-center shadow-2xs text-slate-400">
                   <FiInbox size={20} />
                 </div>
+
                 <h3 className="text-base font-semibold text-slate-900 mb-1">
                   No content added yet
                 </h3>
+
                 <p className="text-xs sm:text-sm text-slate-500 mb-5 leading-relaxed">
-                  Add structured notes, images, attachments, code snippets, or reference links to this concept.
+                  Add structured notes, images, attachments, code
+                  snippets, or reference links to this concept.
                 </p>
+
                 {onEdit && (
                   <button
+                    type="button"
                     onClick={() => {
                       onClose();
                       onEdit(concept);
@@ -469,8 +594,6 @@ const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
             </div>
           )}
         </div>
-
-
       </motion.div>
     </motion.div>
   );
