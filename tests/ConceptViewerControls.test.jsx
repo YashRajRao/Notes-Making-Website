@@ -40,7 +40,7 @@ it('copies the entire note as readable text next to the reader controls', async 
   } };
   render(<ConceptViewer concept={concept} isOpen onClose={vi.fn()} />);
   const copy = screen.getByRole('button', { name: 'Copy all' });
-  expect(copy.parentElement.contains(screen.getByRole('button', { name: 'A+' }))).toBe(true);
+  expect(copy.parentElement.parentElement.contains(screen.getByRole('button', { name: 'A+' }))).toBe(true);
   fireEvent.click(copy);
   await waitFor(() => expect(screen.getByRole('button', { name: 'Copied!' })).toBeTruthy());
   expect(writeText).toHaveBeenCalledWith(`Heading\nHello world & everyone\nFirst\nSecond\nconst x = 1;\nconsole.log(x);\n${ending.trim()}`);
@@ -68,4 +68,27 @@ it('resets copy feedback and copies fresh content when the concept changes', asy
   rerender(<ConceptViewer {...props} concept={{ id: 'b', content: { content: 'नया note\nComplete text' } }} />);
   fireEvent.click(screen.getByRole('button', { name: 'Copy all' }));
   await waitFor(() => expect(writeText).toHaveBeenLastCalledWith('नया note\nComplete text'));
+});
+
+it('places the jump shortcut below Copy all and reaches the end without closing', () => {
+  const onClose = vi.fn();
+  const { container } = render(<ConceptViewer concept={{ id: 'c', title: 'LongTitle'.repeat(40), content: { content: 'Long note' } }} isOpen onClose={onClose} />);
+  const copy = screen.getByRole('button', { name: 'Copy all' });
+  const jump = screen.getByRole('button', { name: 'Jump to bottom' });
+  expect(copy.parentElement).toBe(jump.parentElement);
+  expect(copy.parentElement.className).toContain('flex-col');
+  const scrollSurface = container.querySelector('.overflow-y-auto');
+  scrollSurface.scrollTo = vi.fn();
+  fireEvent.click(jump);
+  expect(scrollSurface.scrollTo).toHaveBeenCalledWith({ top: scrollSurface.scrollHeight, behavior: 'smooth' });
+  expect(document.activeElement.getAttribute('aria-label')).toBe('End of concept content');
+  expect(onClose).not.toHaveBeenCalled();
+});
+
+it('keeps the jump icon outside scrolling content and available on attachment-only concepts', () => {
+  const { container } = render(<ConceptViewer concept={{ id: 'images-only', title: 'Images', content: { images: [{ url: 'https://example.com/image.png', caption: 'Example' }] } }} isOpen onClose={vi.fn()} />);
+  const jump = screen.getByRole('button', { name: 'Jump to bottom' });
+  expect(container.querySelector('.overflow-y-auto').contains(jump)).toBe(false);
+  expect(jump.textContent).toBe('');
+  expect(screen.queryByRole('button', { name: 'Copy all' })).toBeNull();
 });

@@ -13,9 +13,11 @@ import {
   FiCheck,
 } from 'react-icons/fi';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useState, useMemo, useEffect, lazy, Suspense } from 'react';
+
+import { useState, useMemo, useEffect, lazy, Suspense , useRef } from 'react';
 import toast from 'react-hot-toast';
 import ImageDisplay from './ImageDisplay';
+import JumpToBottomButton from '../Common/JumpToBottomButton';
 import FilesList from './FilesList';
 import LinksDisplay from './LinksDisplay';
 import {
@@ -159,6 +161,8 @@ const renderFormattedNotes = (rawText) => {
 };
 
 const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
+  const scrollRef = useRef(null);
+  const bottomRef = useRef(null);
   const [activeTab, setActiveTab] = useState(null);
   const [readerSize, setReaderSize] = useState('md');
   const [copied, setCopied] = useState(false);
@@ -294,6 +298,7 @@ const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
                   Study Notes
                 </span>
 
+
                 <div className="flex flex-wrap items-center gap-2">
                   <div className="inline-flex items-center bg-gray-100 rounded-lg p-0.5 border border-gray-200">
                     {[
@@ -334,6 +339,7 @@ const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
                     </span>
                   </button>
                 </div>
+
               </div>
 
               <div
@@ -433,14 +439,14 @@ const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex-shrink-0 border-b border-slate-200/80 bg-white">
-          <div className="flex flex-col sm:flex-row justify-between items-start gap-3 p-4 sm:p-5">
-            <div className="flex-1 pr-24 sm:pr-0 w-full min-w-0">
-              <h2 className="text-base sm:text-xl font-semibold text-slate-900 tracking-tight mb-1 leading-snug break-words">
+          <div className="flex items-start justify-between gap-3 p-4 sm:p-5">
+            <div className="flex-1 min-w-0">
+              <h2 className="text-base sm:text-xl font-semibold text-slate-900 tracking-tight mb-1 leading-snug [overflow-wrap:anywhere]">
                 {concept.title}
               </h2>
 
               {concept.description && (
-                <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
+                <p className="text-xs sm:text-sm text-slate-500 leading-relaxed [overflow-wrap:anywhere]">
                   {concept.description}
                 </p>
               )}
@@ -470,7 +476,7 @@ const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
               )}
             </div>
 
-            <div className="flex items-center gap-1.5 absolute top-4 right-4 sm:static">
+            <div className="flex shrink-0 items-center gap-1.5">
               {onEdit && (
                 <button
                   type="button"
@@ -553,9 +559,51 @@ const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
               </div>
             </div>
           )}
+          {hasContent && (
+            <div className="flex shrink-0 justify-end border-t border-slate-100 bg-white px-4 py-2 sm:px-5">
+              {activeTab === 'notes' ? (
+                  <div className="flex flex-wrap items-start gap-2">
+                    <div className="inline-flex items-center bg-gray-100 rounded-lg p-0.5 border border-gray-200">
+                      {[
+                        { id: 'sm', label: 'A-' },
+                        { id: 'md', label: 'A' },
+                        { id: 'lg', label: 'A+' },
+                      ].map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setReaderSize(opt.id)}
+                          className={`px-2 py-0.5 rounded-md text-xs font-bold transition-colors ${
+                            readerSize === opt.id
+                              ? 'bg-white text-gray-900 shadow-xs'
+                              : 'text-gray-500 hover:text-gray-900'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex flex-col items-stretch gap-1.5">
+                      <button
+                        type="button"
+                        onClick={handleCopyNotes}
+                        title="Copy all notes"
+                        className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-gray-700 transition-colors hover:bg-gray-50 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
+                      >
+                        {copied ? <FiCheck size={14} aria-hidden="true" /> : <FiCopy size={14} aria-hidden="true" />}
+                        <span aria-live="polite">{copied ? 'Copied!' : 'Copy all'}</span>
+                      </button>
+                      <JumpToBottomButton scrollRef={scrollRef} targetRef={bottomRef} />
+                    </div>
+                  </div>
+              ) : (
+                <JumpToBottomButton scrollRef={scrollRef} targetRef={bottomRef} />
+              )}
+            </div>
+          )}
         </div>
 
-        <div className="flex-1 overflow-y-auto overflow-x-hidden bg-[#FAFAFA]">
+        <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-[#FAFAFA]">
           {!hasContent ? (
             <div className="flex items-center justify-center min-h-[260px] sm:min-h-[340px] p-6 sm:p-10">
               <div className="text-center max-w-sm">
@@ -591,6 +639,9 @@ const ConceptViewer = ({ concept, isOpen, onClose, onEdit }) => {
               <AnimatePresence mode="wait">
                 {renderTabContent()}
               </AnimatePresence>
+              <div ref={bottomRef} tabIndex={-1} aria-label="End of concept content" className="mt-4 rounded-lg text-center text-xs text-slate-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300">
+                End of content
+              </div>
             </div>
           )}
         </div>

@@ -22,3 +22,19 @@ it('exposes a bookmark control and records a manually opened concept', () => {
   fireEvent.click(screen.getByText('Important note'));
   expect(recent).toHaveBeenCalledWith(subject, topic, concept);
 });
+
+it('keeps long unbroken titles and action controls in separate rows on narrow cards', () => {
+  const title = 'VeryLongConceptName'.repeat(15);
+  const onView = vi.fn();
+  const concept = { id: 'long', title, parentType: 'topic', content: { content: 'Note' } };
+  const value = { data: { concepts: [] }, sort: 'default', recordRecent: vi.fn(), toggleBookmark: vi.fn(), pendingBookmarks: {} };
+  render(<WorkspaceContext.Provider value={value}><ConceptCard concept={concept} onView={onView} /></WorkspaceContext.Provider>);
+  const heading = screen.getByRole('heading', { name: title });
+  expect(heading.className).toContain('[overflow-wrap:anywhere]');
+  const eye = screen.getByTitle('Read concept notes');
+  expect(eye.parentElement.className).toContain('flex-wrap');
+  expect(eye.parentElement.parentElement.className).toContain('flex-col');
+  expect(eye.parentElement.parentElement.className).toContain('@xl/concept:flex-row');
+  fireEvent.click(eye);
+  expect(onView).toHaveBeenCalledWith(concept);
+});
