@@ -158,3 +158,15 @@ describe('single-save concept editor', () => {
   });
 
 });
+
+it.each([false, true])('jumps to the create/update actions without saving (%s)', (editing) => {
+  const onSubmit = vi.fn();
+  const { container } = render(<ConceptForm concept={editing ? { id: 'c', title: 'Existing' } : undefined} onSubmit={onSubmit} onClose={vi.fn()} />);
+  // The modal's scroll surface owns the form; the editor has its own scroll area.
+  const formSurface = container.querySelector('form').parentElement;
+  formSurface.scrollTo = vi.fn();
+  fireEvent.click(screen.getByRole('button', { name: editing ? 'Jump to Update Concept' : 'Jump to Create Concept' }));
+  expect(formSurface.scrollTo).toHaveBeenCalledWith({ top: formSurface.scrollHeight, behavior: 'smooth' });
+  expect(document.activeElement.getAttribute('aria-label')).toBe('Concept save actions');
+  expect(onSubmit).not.toHaveBeenCalled();
+});

@@ -107,14 +107,14 @@ const ConceptCard = ({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -8 }}
       transition={{ duration: 0.18 }}
-      className={`group relative rounded-xl border border-slate-200/90 hover:border-slate-300 shadow-2xs hover:shadow-xs transition-all duration-200 overflow-hidden ${
+      className={`@container/concept group relative min-w-0 rounded-xl border border-slate-200/90 hover:border-slate-300 shadow-2xs hover:shadow-xs transition-all duration-200 overflow-hidden ${
         isMainConcept ? 'bg-white' : 'bg-white/95'
       }`}
     >
       <div className={`absolute left-0 top-0 bottom-0 w-1 ${barColor}`} />
 
       <div className="p-3 sm:p-4 pl-4 sm:pl-5">
-        <div className="flex items-start justify-between gap-2.5 sm:gap-3">
+        <div className="flex min-w-0 flex-col items-stretch gap-3 @xl/concept:flex-row @xl/concept:items-start @xl/concept:justify-between">
           <div
             className={`flex items-start gap-2.5 flex-1 min-w-0 ${
               childConcepts.length > 0 ? 'cursor-pointer' : ''
@@ -144,7 +144,7 @@ const ConceptCard = ({
 
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h5 className="font-semibold text-slate-900 text-sm sm:text-[15px] tracking-tight break-words leading-snug">
+                <h5 className="min-w-0 max-w-full font-semibold text-slate-900 text-sm sm:text-[15px] tracking-tight [overflow-wrap:anywhere] leading-snug">
                   {concept.title}
                 </h5>
                 <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-600 border border-slate-200/70 tabular-nums">
@@ -153,7 +153,7 @@ const ConceptCard = ({
               </div>
 
               {concept.description && (
-                <p className="text-xs sm:text-[13px] text-slate-500 mt-1 line-clamp-2 leading-relaxed">
+                <p className="text-xs sm:text-[13px] text-slate-500 mt-1 line-clamp-2 [overflow-wrap:anywhere] leading-relaxed">
                   {concept.description}
                 </p>
               )}
@@ -175,7 +175,7 @@ const ConceptCard = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap sm:flex-nowrap items-center justify-end gap-1 flex-shrink-0">
+          <div className="flex max-w-full flex-wrap items-center justify-end gap-1 border-t border-slate-100 pt-2 @xl/concept:shrink-0 @xl/concept:border-0 @xl/concept:pt-0">
             <button type="button" onClick={(event) => { event.stopPropagation(); toggleBookmark(concept); }} disabled={disabled || !!pendingBookmarks[concept.id]} aria-pressed={bookmark} aria-label={`${bookmark ? 'Remove bookmark from' : 'Bookmark'} ${concept.title}`} title={bookmark ? 'Remove bookmark' : 'Bookmark concept'} className="w-8 h-8 flex items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 disabled:opacity-50"><FiBookmark size={15} fill={bookmark ? 'currentColor' : 'none'} /></button>
             {hasContent && onView && (
               <button
@@ -264,8 +264,8 @@ const ConceptCard = ({
             transition={{ duration: 0.2, ease: 'easeInOut' }}
             className="overflow-hidden border-t border-slate-100 bg-slate-50/60"
           >
-            <div className="p-2.5 sm:p-3.5 pl-4 sm:pl-6">
-              <div className="border-l border-slate-200 pl-3 sm:pl-4 space-y-2.5">
+            <div className="p-2 sm:p-3.5 sm:pl-6">
+              <div className="border-l border-slate-200 pl-1.5 sm:pl-4 space-y-2.5">
                 {childLoading ? (
                   <div className="flex justify-center items-center py-6">
                     <div className="animate-spin rounded-full h-5 w-5 border-2 border-slate-200 border-t-slate-900" />

@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useRef, useId } from 'react';
 import { FiX, FiSave, FiLoader, FiAlertCircle, FiEdit2, FiLayers, FiFileText, FiCommand } from 'react-icons/fi';
 import SimpleNoteEditor from './SimpleNoteEditor';
+import JumpToBottomButton from '../Common/JumpToBottomButton';
 import toast from 'react-hot-toast';
 import { motion } from 'framer-motion';
 const ConceptForm = ({ concept, onSubmit, onClose, level, isLoading = false }) => {
@@ -12,6 +13,8 @@ const ConceptForm = ({ concept, onSubmit, onClose, level, isLoading = false }) =
   }));
   const initialContent = useRef(concept?.content && typeof concept.content === 'object' ? concept.content : null).current;
   const editorRef = useRef(null);
+  const scrollRef = useRef(null);
+  const submitActionsRef = useRef(null);
   const submitting = useRef(false);
   const formId = useId();
   const [editorDirty, setEditorDirty] = useState(false);
@@ -152,7 +155,10 @@ const ConceptForm = ({ concept, onSubmit, onClose, level, isLoading = false }) =
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto">
+        <div className="flex justify-end border-b border-slate-100 bg-slate-50/60 px-4 py-2 sm:px-6">
+          <JumpToBottomButton scrollRef={scrollRef} targetRef={submitActionsRef} label={concept ? 'Jump to Update Concept' : 'Jump to Create Concept'} />
+        </div>
+        <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
           <form id={formId} onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4 sm:space-y-5">
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1.5">
@@ -239,7 +245,7 @@ const ConceptForm = ({ concept, onSubmit, onClose, level, isLoading = false }) =
               />
             </div>
 
-            <div className="flex flex-col-reverse sm:flex-row justify-end gap-2.5 pt-4 border-t border-slate-200/80">
+            <div ref={submitActionsRef} tabIndex={-1} aria-label="Concept save actions" className="flex flex-col-reverse sm:flex-row justify-end gap-2.5 pt-4 border-t border-slate-200/80 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300">
               <button type="button" onClick={handleClose} disabled={loading} className="w-full sm:w-auto min-h-11 px-4 bg-white border border-slate-200 text-slate-700 rounded-lg hover:bg-slate-50 transition-colors font-medium disabled:opacity-50 text-xs sm:text-sm cursor-pointer">Cancel</button>
               <button type="submit" disabled={loading || uploadCount > 0 || !formData.title.trim()} className="w-full sm:w-auto min-h-11 px-5 bg-slate-900 text-white rounded-lg hover:bg-slate-800 transition-colors font-medium shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 text-xs sm:text-sm cursor-pointer">
                 {loading ? <><FiLoader className="animate-spin" size={15} /><span>{concept ? 'Updating...' : 'Creating...'}</span></> : <><FiSave size={15} /><span>{concept ? 'Update Concept' : 'Create Concept'}</span></>}

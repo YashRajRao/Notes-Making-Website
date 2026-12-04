@@ -255,14 +255,14 @@ const TopicCard = ({
 
   return (
     <div ref={cardRef}
-      className={`group bg-white rounded-xl border transition-all duration-200 ${
+      className={`@container/topic group min-w-0 bg-white rounded-xl border transition-all duration-200 ${
         isExpanded
           ? 'border-slate-300 shadow-sm'
           : 'border-slate-200/90 hover:border-slate-300 shadow-2xs'
       }`}
     >
       <div className="p-3.5 sm:p-4">
-        <div className="flex items-start justify-between gap-2.5 sm:gap-3">
+        <div className="flex min-w-0 flex-col items-stretch gap-3 @xl/topic:flex-row @xl/topic:items-start @xl/topic:justify-between">
           <div
             className="flex items-start gap-2.5 flex-1 cursor-pointer min-w-0"
             onClick={() => { if (!disabled) { if (!isExpanded) recordRecent(subject, topic); setIsExpanded(!isExpanded); } }}
@@ -287,18 +287,18 @@ const TopicCard = ({
             </button>
 
             <div className="flex-1 min-w-0">
-              <h4 className="text-sm sm:text-[15px] font-semibold text-slate-900 tracking-tight break-words leading-snug">
+              <h4 className="text-sm sm:text-[15px] font-semibold text-slate-900 tracking-tight [overflow-wrap:anywhere] leading-snug">
                 {topic.title}
               </h4>
               {topic.description && (
-                <p className="text-xs sm:text-[13px] text-slate-500 mt-0.5 line-clamp-2 break-words leading-relaxed">
+                <p className="text-xs sm:text-[13px] text-slate-500 mt-0.5 line-clamp-2 [overflow-wrap:anywhere] leading-relaxed">
                   {topic.description}
                 </p>
               )}
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row items-end sm:items-center gap-1.5 sm:gap-2 flex-shrink-0">
+          <div className="flex max-w-full flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-2 @xl/topic:shrink-0 @xl/topic:border-0 @xl/topic:pt-0">
             <PremiumInlineStatusDropdown
               value={topic.status}
               onChange={handleStatusChange}
