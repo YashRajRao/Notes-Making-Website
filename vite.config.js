@@ -18,6 +18,11 @@ export default defineConfig({
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/__\//, /^\/api(?:\/|$)/],
         cleanupOutdatedCaches: true,
+        // Exclude recovery even if the app's regular precache glob settings change.
+        manifestTransforms: [async (entries) => ({
+          manifest: entries.filter((entry) => !/(?:^|\/)api\/app-update\./.test(entry.url)),
+          warnings: [],
+        })],
       },
     }),
   ],
